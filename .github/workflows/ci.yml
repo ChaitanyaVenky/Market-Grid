@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web:
+    name: Web API & Client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  android-typecheck:
+    name: Android TypeCheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Android/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  windows-build:
+    name: Windows Desktop Package
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install & build Web
+        working-directory: Web
+        run: |
+          npm ci
+          npm run build
+      - name: Install & verify Windows bundle
+        working-directory: Windows
+        run: |
+          npm ci
+          npm run prepare-bundle

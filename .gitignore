@@ -1,0 +1,35 @@
+node_modules/
+.DS_Store
+*.log
+*.tsbuildinfo
+.env
+.env.local
+.env.*.local
+
+# Secrets, signing keys & build binaries
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# Web
+Web/shared/dist/
+Web/server/dist/
+Web/client/.next/
+Web/client/out/
+Web/data/*.db
+Web/data/*.db-shm
+Web/data/*.db-wal
+Web/data/.api-key
+
+# Android
+Android/.expo/
+Android/android/
+Android/dist/
+Android/web-build/
+Android/.env
+
+# Windows Desktop
+Windows/staged/
+Windows/release/
+Windows/dist/

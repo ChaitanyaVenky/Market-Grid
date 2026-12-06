@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Market Grid",
+    "slug": "market-grid",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "marketgrid",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#06080C",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.openterminal.india",
+      "backgroundColor": "#06080C",
+      "navigationBar": {
+        "backgroundColor": "#06080C",
+        "barStyle": "light-content"
+      },
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#06080C"
+      },
+      "usesCleartextTraffic": true
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Market Grid</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        background: #06080c;
+        color: #f3f6fb;
+        font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .card {
+        width: 340px;
+        padding: 32px 28px;
+        border-radius: 18px;
+        background: #0c1018;
+        border: 1px solid #1b2434;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+        text-align: center;
+      }
+      .logo {
+        width: 72px;
+        height: 72px;
+        border-radius: 16px;
+        margin: 0 auto 18px;
+        display: block;
+        border: 1px solid rgba(245, 166, 35, 0.25);
+      }
+      h1 {
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 0.3px;
+        color: #f3f6fb;
+      }
+      p {
+        margin-top: 6px;
+        font-size: 12px;
+        color: #8a95aa;
+        letter-spacing: 0.2px;
+      }
+      .track {
+        margin-top: 22px;
+        width: 100%;
+        height: 4px;
+        border-radius: 999px;
+        background: #172030;
+        overflow: hidden;
+      }
+      .bar {
+        width: 42%;
+        height: 100%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #f5a623, #00e676);
+        animation: slide 1.25s ease-in-out infinite;
+      }
+      @keyframes slide {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <img class="logo" src="./assets/icon.png" alt="Market Grid" />
+      <h1>Market Grid</h1>
+      <p>Starting local market data engine…</p>
+      <div class="track"><div class="bar"></div></div>
+    </div>
+  </body>
+</html>

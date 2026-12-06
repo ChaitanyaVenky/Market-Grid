@@ -1,0 +1,31 @@
+services:
+  api:
+    build: ./server
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=4000
+      - WEB_ORIGIN=http://localhost:3000
+      - DATA_DIR=/app/data
+      - INDIA_DATA_PROVIDER=${INDIA_DATA_PROVIDER:-public}
+      - API_KEY=${API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - terminal-data:/app/data
+
+  web:
+    build: ./client
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - API_URL=http://api:4000
+      - API_KEY=${API_KEY:-}
+      - API_KEY_FILE=/app/data/.api-key
+    volumes:
+      - terminal-data:/app/data:ro
+    depends_on:
+      - api
+
+volumes:
+  terminal-data:

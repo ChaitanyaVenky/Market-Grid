@@ -1,0 +1,62 @@
+{
+  "name": "market-grid-windows",
+  "productName": "Market Grid",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Market Grid — India-first financial market terminal for Windows",
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-bundle": "node scripts/prepare-bundle.mjs",
+    "start": "electron .",
+    "build": "node scripts/prepare-bundle.mjs && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.marketgrid.desktop",
+    "productName": "Market Grid",
+    "copyright": "Copyright © 2026 Market Grid",
+    "artifactName": "Market-Grid-Setup-${version}-win-${arch}.${ext}",
+    "compression": "normal",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "splash.html",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "staged",
+        "to": "bundle",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Market Grid",
+      "uninstallDisplayName": "Market Grid"
+    }
+  }
+}
