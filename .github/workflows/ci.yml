@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: Web/package-lock.json
       - run: npm ci
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: Android/package-lock.json
       - run: npm ci
@@ -47,14 +47,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
-      - name: Install & build Web
+          node-version: 24
+          cache: npm
+          cache-dependency-path: Web/package-lock.json
+      - name: Install Web dependencies
         working-directory: Web
-        run: |
-          npm ci
-          npm run build
-      - name: Install & verify Windows bundle
+        run: npm ci
+      - name: Build Web workspace
+        working-directory: Web
+        run: npm run build
+      - name: Install Windows desktop dependencies
         working-directory: Windows
-        run: |
-          npm ci
-          npm run prepare-bundle
+        run: npm ci
+      - name: Stage Windows desktop bundle
+        working-directory: Windows
+        run: npm run prepare-bundle
