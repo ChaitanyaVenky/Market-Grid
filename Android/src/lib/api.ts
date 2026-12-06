@@ -1,12 +1,17 @@
-import { createApiClient } from "../shared";
-import { useMobileTerminal } from "../store/terminal";
+import { standaloneRequest } from "./standaloneEngine";
 
-const client = createApiClient({
-  getBaseUrl: () => useMobileTerminal.getState().apiBaseUrl,
-  getApiKey: () => useMobileTerminal.getState().apiKey || undefined,
-});
+export function apiGet<T>(path: string): Promise<T> {
+  return standaloneRequest<T>("GET", path);
+}
 
-export const apiGet = client.get;
-export const apiPost = client.post;
-export const apiPut = client.put;
-export const apiDelete = client.del;
+export function apiPost<T>(path: string, body: unknown): Promise<T> {
+  return standaloneRequest<T>("POST", path, body);
+}
+
+export function apiPut<T>(path: string, body: unknown): Promise<T> {
+  return standaloneRequest<T>("PUT", path, body);
+}
+
+export function apiDelete<T = void>(path: string): Promise<T> {
+  return standaloneRequest<T>("DELETE", path);
+}

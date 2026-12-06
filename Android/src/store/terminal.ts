@@ -38,8 +38,7 @@ type MobileTerminalState = {
   resetDefaults: () => void;
 };
 
-const DEFAULT_API_URL =
-  process.env.EXPO_PUBLIC_API_URL?.trim() || "http://192.168.0.5:4000";
+const DEFAULT_API_URL = process.env.EXPO_PUBLIC_API_URL?.trim() || "";
 
 export const useMobileTerminal = create<MobileTerminalState>()(
   persist(
