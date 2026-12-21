@@ -5,35 +5,47 @@ import type { Quote } from "../lib/api";
 export default function ProvenanceBadge({ quote }: { quote: Quote }) {
   const feedLabel =
     quote.feedType === "live"
-      ? "LIVE"
+      ? "Live"
       : quote.feedType === "eod"
-      ? "EOD"
+      ? "Official Close"
       : quote.feedType === "delayed"
-      ? "15M DELAY"
-      : "INDICATIVE";
+      ? "15m Delay"
+      : "Indicative";
 
-  const dotClass =
+  const dotColor =
     quote.feedType === "live"
-      ? "up"
+      ? "bg-[var(--up)]"
       : quote.feedType === "delayed"
-      ? "amber"
-      : "dim";
+      ? "bg-[var(--amber)]"
+      : "bg-[var(--text-dim)]";
+
+  const textColor =
+    quote.feedType === "live"
+      ? "text-[var(--up)]"
+      : quote.feedType === "delayed"
+      ? "text-[var(--amber)]"
+      : "text-[var(--text-secondary)]";
 
   return (
     <span
-      className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] border border-[var(--border)] bg-[var(--panel-2)] uppercase tracking-wider"
+      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono border border-[var(--border)] bg-[var(--panel-2)]"
       title={`Source: ${quote.source} · Exchange: ${quote.exchange ?? "—"} · Time: ${
         quote.exchangeTime ?? "—"
       }. Indicative market data for informational use only.`}
     >
-      <span className={dotClass}>●</span>
-      <span>{quote.exchange ?? "MKT"}</span>
-      <span className="dim">·</span>
-      <span className={dotClass}>{feedLabel}</span>
+      <span className="relative flex h-1.5 w-1.5">
+        {quote.feedType === "live" && (
+          <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${dotColor} opacity-75`} />
+        )}
+        <span className={`relative inline-flex rounded-full h-1.5 w-1.5 ${dotColor}`} />
+      </span>
+      <span className="text-[var(--text-secondary)] font-semibold">{quote.exchange ?? "MKT"}</span>
+      <span className="text-[var(--border-bright)]">·</span>
+      <span className={`${textColor} font-semibold`}>{feedLabel}</span>
       {quote.exchangeTime && (
         <>
-          <span className="dim">·</span>
-          <span className="dim">{quote.exchangeTime}</span>
+          <span className="text-[var(--border-bright)]">·</span>
+          <span className="text-[var(--text-dim)]">{quote.exchangeTime}</span>
         </>
       )}
     </span>

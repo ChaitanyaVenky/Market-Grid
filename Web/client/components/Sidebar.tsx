@@ -2,60 +2,246 @@
 
 import { useTerminal, type WidgetType } from "../store/terminal";
 
-const ITEMS: Array<{
+type NavItem = {
   type: WidgetType;
   label: string;
-  key: string;
+  shortcut?: string;
   requires?: "us" | "crypto";
-}> = [
-  { type: "chart", label: "CHART", key: "⌥1" },
-  { type: "quote", label: "QUOTE", key: "⌥2" },
-  { type: "news", label: "INDIA NEWS", key: "⌥3" },
-  { type: "screener", label: "NSE SCREENER", key: "⌥4" },
-  { type: "heatmap", label: "NSE HEATMAP", key: "⌥5" },
-  { type: "crypto", label: "CRYPTO", key: "⌥6", requires: "crypto" },
-  { type: "options", label: "F&O OPTIONS", key: "⌥7" },
-  { type: "portfolio", label: "PORTFOLIO", key: "⌥8" },
-  { type: "ai", label: "AI ASSIST", key: "⌥9" },
-  { type: "watchlist", label: "WATCHLIST", key: "" },
-  { type: "macro", label: "INDIA MACRO", key: "" },
-  { type: "calendar", label: "CALENDAR", key: "" },
-  { type: "insider", label: "US INSIDER", key: "", requires: "us" },
-  { type: "recap", label: "DAILY RECAP", key: "" },
+  icon: React.ReactNode;
+};
+
+const iconProps = {
+  className: "w-4 h-4 shrink-0",
+  fill: "none",
+  viewBox: "0 0 24 24",
+  stroke: "currentColor",
+  strokeWidth: 1.8,
+} as const;
+
+const GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: "Workspace",
+    items: [
+      {
+        type: "chart",
+        label: "Chart",
+        shortcut: "⌥1",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 17l6-6 4 4 8-8M17 7h4v4" />
+          </svg>
+        ),
+      },
+      {
+        type: "quote",
+        label: "Quote & Stats",
+        shortcut: "⌥2",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        ),
+      },
+      {
+        type: "watchlist",
+        label: "Watchlist",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+          </svg>
+        ),
+      },
+      {
+        type: "screener",
+        label: "NSE Screener",
+        shortcut: "⌥4",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+        ),
+      },
+      {
+        type: "heatmap",
+        label: "Sector Heatmap",
+        shortcut: "⌥5",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zm10 0a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Intelligence",
+    items: [
+      {
+        type: "news",
+        label: "India News",
+        shortcut: "⌥3",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z" />
+          </svg>
+        ),
+      },
+      {
+        type: "macro",
+        label: "India Macro",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        ),
+      },
+      {
+        type: "options",
+        label: "F&O Options",
+        shortcut: "⌥7",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+        ),
+      },
+      {
+        type: "crypto",
+        label: "Crypto Desk",
+        shortcut: "⌥6",
+        requires: "crypto",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        ),
+      },
+      {
+        type: "ai",
+        label: "AI Assist",
+        shortcut: "⌥9",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+        ),
+      },
+      {
+        type: "insider",
+        label: "US Insider",
+        requires: "us",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        ),
+      },
+    ],
+  },
+  {
+    title: "Account",
+    items: [
+      {
+        type: "portfolio",
+        label: "Portfolio",
+        shortcut: "⌥8",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+          </svg>
+        ),
+      },
+      {
+        type: "calendar",
+        label: "Calendar",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        ),
+      },
+      {
+        type: "recap",
+        label: "Daily Recap",
+        icon: (
+          <svg {...iconProps}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+        ),
+      },
+    ],
+  },
 ];
 
 export default function Sidebar() {
   const addWidget = useTerminal((s) => s.addWidget);
   const resetWorkspace = useTerminal((s) => s.resetWorkspace);
   const enabledMarkets = useTerminal((s) => s.enabledMarkets);
+  const widgets = useTerminal((s) => s.widgets);
 
-  const visibleItems = ITEMS.filter((item) => {
-    if (item.requires === "crypto") return enabledMarkets.crypto;
-    if (item.requires === "us") return enabledMarkets.us;
-    return true;
-  });
+  const activeTypes = new Set(widgets.map((w) => w.type));
 
   return (
-    <nav className="hidden md:flex w-36 bg-[var(--panel)] border-r border-[var(--border)] flex-col shrink-0">
-      <div className="dim px-2 py-1 text-[10px] uppercase tracking-wider border-b border-[var(--border)]">
-        Add widget
+    <nav className="hidden md:flex w-48 bg-[var(--panel)] border-r border-[var(--border)] flex-col shrink-0 py-3 px-2.5 overflow-y-auto select-none">
+      <div className="space-y-5 flex-1">
+        {GROUPS.map((group) => {
+          const visible = group.items.filter((item) => {
+            if (item.requires === "crypto") return enabledMarkets.crypto;
+            if (item.requires === "us") return enabledMarkets.us;
+            return true;
+          });
+          if (visible.length === 0) return null;
+
+          return (
+            <div key={group.title}>
+              <div className="px-2.5 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                {group.title}
+              </div>
+              <div className="space-y-0.5">
+                {visible.map((item) => {
+                  const isOpen = activeTypes.has(item.type);
+                  return (
+                    <button
+                      key={item.type}
+                      onClick={() => addWidget(item.type)}
+                      title={`Add ${item.label} panel to workspace`}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-medium transition-all cursor-pointer group ${
+                        isOpen
+                          ? "bg-[var(--amber-soft)] text-[var(--amber)] border-l-2 border-[var(--amber)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 truncate">
+                        <span className={isOpen ? "text-[var(--amber)]" : "text-[var(--text-dim)] group-hover:text-[var(--text)]"}>
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.label}</span>
+                      </span>
+                      {item.shortcut && (
+                        <span className="text-[10px] font-mono text-[var(--text-dim)] opacity-70 shrink-0">
+                          {item.shortcut}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
-      {visibleItems.map((item) => (
-        <button
-          key={item.type}
-          onClick={() => addWidget(item.type)}
-          className="text-left px-2 py-1.5 text-[11px] hover:bg-[#1a1a1a] hover:text-[var(--amber)] flex justify-between"
-        >
-          <span>{item.label}</span>
-          <span className="dim text-[9px]">{item.key}</span>
-        </button>
-      ))}
-      <div className="mt-auto border-t border-[var(--border)]">
+
+      <div className="pt-3 mt-3 border-t border-[var(--border)]">
         <button
           onClick={resetWorkspace}
-          className="w-full text-left px-2 py-1.5 text-[11px] dim hover:text-[var(--down)]"
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12px] font-medium text-[var(--text-dim)] hover:text-[var(--down)] hover:bg-[var(--down-soft)] transition-all cursor-pointer"
         >
-          RESET LAYOUT
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset Layout</span>
         </button>
       </div>
     </nav>

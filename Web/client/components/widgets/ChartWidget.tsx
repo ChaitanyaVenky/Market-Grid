@@ -28,8 +28,14 @@ const ts = (t: number) => t as UTCTimestamp;
 const toMap = (pts: Point[]) => new Map(pts.map((p) => [p.time, p.value]));
 
 const INDICATOR_COLOR: Record<string, string> = {
-  SMA20: "#ffd966", SMA50: "#4fc3f7", SMA200: "#ba68c8", EMA20: "#ff8a65",
-  VWAP: "#80cbc4", RSI: "#ff9900", BOLL: "#ff9900", MACD: "#4fc3f7",
+  SMA20: "#38BDF8",
+  SMA50: "#F5B041",
+  SMA200: "#A78BFA",
+  EMA20: "#FB923C",
+  VWAP: "#2DD4BF",
+  RSI: "#F5B041",
+  BOLL: "#F5B041",
+  MACD: "#38BDF8",
 };
 
 export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
@@ -47,15 +53,12 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     refetchInterval: range === "1D" ? 8_000 : 60_000,
   });
 
-  // Fast time -> candle lookup for the crosshair legend, independent of chart type.
   const byTime = useMemo(() => {
     const m = new Map<number, Candle>();
     for (const c of candles ?? []) m.set(c.time, c);
     return m;
   }, [candles]);
 
-  // Computed once per candles/active change, shared by both the chart overlays
-  // below and the hover legend — avoids recomputing the same series twice.
   const indicatorData = useMemo(() => {
     if (!candles || candles.length === 0) return null;
     return {
@@ -131,26 +134,42 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     if (!el || !candles || candles.length === 0) return;
 
     const chart = createChart(el, {
-      layout: { background: { color: "#0a0a0a" }, textColor: "#808080", fontSize: 10, attributionLogo: false },
-      grid: { vertLines: { color: "#1a1a1a" }, horzLines: { color: "#1a1a1a" } },
-      crosshair: { mode: 0 },
-      timeScale: { borderColor: "#262626", timeVisible: range === "1D" || range === "5D" },
-      rightPriceScale: { borderColor: "#262626" },
+      layout: {
+        background: { color: "#0B101B" },
+        textColor: "#94A3B8",
+        fontSize: 11,
+        fontFamily: "JetBrains Mono, monospace",
+        attributionLogo: false,
+      },
+      grid: {
+        vertLines: { color: "rgba(30, 41, 59, 0.45)" },
+        horzLines: { color: "rgba(30, 41, 59, 0.45)" },
+      },
+      crosshair: {
+        mode: 0,
+        vertLine: { color: "rgba(245, 176, 65, 0.45)", labelBackgroundColor: "#151D2E" },
+        horzLine: { color: "rgba(245, 176, 65, 0.45)", labelBackgroundColor: "#151D2E" },
+      },
+      timeScale: { borderColor: "#1E293B", timeVisible: range === "1D" || range === "5D" },
+      rightPriceScale: { borderColor: "#1E293B" },
       autoSize: true,
-      // Mouse-wheel is left free for page scrolling — zoom via drag, pinch, or the range buttons instead.
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     chartRef.current = chart;
 
-    const upColor = "#00c853";
-    const downColor = "#ff3d3d";
+    const upColor = "#10E3A0";
+    const downColor = "#FF5266";
 
     if (chartType === "candles") {
       chart
         .addSeries(CandlestickSeries, {
-          upColor, downColor, borderUpColor: upColor, borderDownColor: downColor,
-          wickUpColor: upColor, wickDownColor: downColor,
+          upColor,
+          downColor,
+          borderUpColor: upColor,
+          borderDownColor: downColor,
+          wickUpColor: upColor,
+          wickDownColor: downColor,
         })
         .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
     } else if (chartType === "bars") {
@@ -159,23 +178,32 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
     } else if (chartType === "line") {
       chart
-        .addSeries(LineSeries, { color: "#ff9900", lineWidth: 1 })
+        .addSeries(LineSeries, { color: "#F5B041", lineWidth: 2 })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     } else {
       chart
-        .addSeries(AreaSeries, { lineColor: "#ff9900", topColor: "rgba(255,153,0,0.25)", bottomColor: "rgba(255,153,0,0)" })
+        .addSeries(AreaSeries, {
+          lineColor: "#F5B041",
+          lineWidth: 2,
+          topColor: "rgba(245, 176, 65, 0.28)",
+          bottomColor: "rgba(245, 176, 65, 0.0)",
+        })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     }
 
-    // volume histogram on its own scale at the bottom of the main pane
     const vol = chart.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" } });
-    vol.priceScale().applyOptions({ scaleMargins: { top: 0.85, bottom: 0 } });
+    vol.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     vol.setData(
-      candles.map((c) => ({ time: ts(c.time), value: c.volume, color: c.close >= c.open ? "rgba(0,200,83,0.4)" : "rgba(255,61,61,0.4)" }))
+      candles.map((c) => ({
+        time: ts(c.time),
+        value: c.volume,
+        color: c.close >= c.open ? "rgba(16, 227, 160, 0.26)" : "rgba(255, 82, 102, 0.26)",
+      }))
     );
 
     const overlay = (points: Point[], color: string) =>
-      chart.addSeries(LineSeries, { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false })
+      chart
+        .addSeries(LineSeries, { color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false })
         .setData(points.map((p) => ({ time: ts(p.time), value: p.value })));
 
     if (indicatorData?.SMA20) overlay(indicatorData.SMA20, INDICATOR_COLOR.SMA20);
@@ -184,9 +212,9 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     if (indicatorData?.EMA20) overlay(indicatorData.EMA20, INDICATOR_COLOR.EMA20);
     if (indicatorData?.VWAP) overlay(indicatorData.VWAP, INDICATOR_COLOR.VWAP);
     if (indicatorData?.BOLL) {
-      overlay(indicatorData.BOLL.upper, "rgba(255,153,0,0.5)");
-      overlay(indicatorData.BOLL.middle, "rgba(255,153,0,0.8)");
-      overlay(indicatorData.BOLL.lower, "rgba(255,153,0,0.5)");
+      overlay(indicatorData.BOLL.upper, "rgba(245, 176, 65, 0.45)");
+      overlay(indicatorData.BOLL.middle, "rgba(245, 176, 65, 0.8)");
+      overlay(indicatorData.BOLL.lower, "rgba(245, 176, 65, 0.45)");
     }
 
     let paneIdx = 1;
@@ -197,13 +225,17 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     if (indicatorData?.MACD) {
       const m = indicatorData.MACD;
       const pane = paneIdx++;
-      chart.addSeries(HistogramSeries, { color: "#4fc3f7" }, pane).setData(
-        m.histogram.map((p) => ({ time: ts(p.time), value: p.value, color: p.value >= 0 ? "rgba(0,200,83,0.6)" : "rgba(255,61,61,0.6)" }))
+      chart.addSeries(HistogramSeries, { color: "#38BDF8" }, pane).setData(
+        m.histogram.map((p) => ({
+          time: ts(p.time),
+          value: p.value,
+          color: p.value >= 0 ? "rgba(16, 227, 160, 0.55)" : "rgba(255, 82, 102, 0.55)",
+        }))
       );
-      chart.addSeries(LineSeries, { color: "#ff9900", lineWidth: 1 }, pane).setData(
+      chart.addSeries(LineSeries, { color: "#F5B041", lineWidth: 1 }, pane).setData(
         m.macd.map((p) => ({ time: ts(p.time), value: p.value }))
       );
-      chart.addSeries(LineSeries, { color: "#ffffff", lineWidth: 1 }, pane).setData(
+      chart.addSeries(LineSeries, { color: "#F8FAFC", lineWidth: 1 }, pane).setData(
         m.signal.map((p) => ({ time: ts(p.time), value: p.value }))
       );
     }
@@ -234,40 +266,81 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex gap-1 p-1 flex-wrap shrink-0">
-        {RANGES.map((r) => (
-          <button key={r} className={`term-btn ${range === r ? "active" : ""}`} onClick={() => setRange(r)}>
-            {r}
-          </button>
-        ))}
-        <span className="w-2" />
-        {CHART_TYPES.map((t) => (
-          <button key={t} className={`term-btn ${chartType === t ? "active" : ""}`} onClick={() => setChartType(t)}>
-            {t.toUpperCase()}
-          </button>
-        ))}
-        <span className="w-2" />
-        {INDICATORS.map((ind) => (
-          <button key={ind} className={`term-btn ${active.has(ind) ? "active" : ""}`} onClick={() => toggleIndicator(ind)}>
-            {ind}
-          </button>
-        ))}
+      {/* Structured Modern Toolbar */}
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--panel)]/60 flex-wrap shrink-0">
+        {/* Segmented Timeframe Control */}
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              onClick={() => setRange(r)}
+              className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-all cursor-pointer ${
+                range === r
+                  ? "bg-[var(--amber)] text-[#080B12]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+              }`}
+            >
+              {r}
+            </button>
+          ))}
+        </div>
+
+        {/* Chart Type Selector */}
+        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+          {CHART_TYPES.map((t) => (
+            <button
+              key={t}
+              onClick={() => setChartType(t)}
+              className={`px-2 py-1 rounded-md text-[11px] font-medium capitalize transition-all cursor-pointer ${
+                chartType === t
+                  ? "bg-[var(--panel-2)] text-[var(--amber)]"
+                  : "text-[var(--text-dim)] hover:text-[var(--text)]"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+
+        {/* Indicator Chips */}
+        <div className="flex items-center gap-1 flex-wrap ml-auto">
+          {INDICATORS.map((ind) => {
+            const isOn = active.has(ind);
+            return (
+              <button
+                key={ind}
+                onClick={() => toggleIndicator(ind)}
+                className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium border transition-all cursor-pointer ${
+                  isOn
+                    ? "bg-[var(--accent-blue-soft)] border-[var(--accent-blue)]/40 text-[var(--accent-blue)]"
+                    : "bg-transparent border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--border-bright)]"
+                }`}
+              >
+                {ind}
+              </button>
+            );
+          })}
+        </div>
       </div>
-      {error && <div className="p-2 down">Error: {(error as Error).message}</div>}
-      <div className="relative flex-1 min-h-0">
+
+      {error && <div className="p-3 down text-xs">Error: {(error as Error).message}</div>}
+
+      <div className="relative flex-1 min-h-0 bg-[#0B101B]">
         {legend && (
-          <div className="absolute top-1 left-2 z-10 flex flex-col gap-0.5 text-[11px] pointer-events-none bg-[rgba(10,10,10,0.7)] px-2 py-1 rounded max-w-[95%]">
-            <div className="flex gap-3">
-              <span className="dim">O <span className="text-[var(--text)]">{fmt(legend.open)}</span></span>
-              <span className="dim">H <span className="up">{fmt(legend.high)}</span></span>
-              <span className="dim">L <span className="down">{fmt(legend.low)}</span></span>
-              <span className="dim">C <span className={legend.close >= legend.open ? "up" : "down"}>{fmt(legend.close)}</span></span>
-              <span className="dim">Vol <span className="text-[var(--text)]">{fmtBig(legend.volume)}</span></span>
+          <div className="absolute top-2.5 left-3 z-10 flex flex-col gap-1 text-[11px] font-mono pointer-events-none bg-[rgba(16,22,34,0.82)] backdrop-blur-md border border-[var(--border)] px-3 py-1.5 rounded-xl max-w-[95%]">
+            <div className="flex gap-3 flex-wrap">
+              <span className="text-[var(--text-dim)]">O <span className="text-[var(--text)]">{fmt(legend.open)}</span></span>
+              <span className="text-[var(--text-dim)]">H <span className="up">{fmt(legend.high)}</span></span>
+              <span className="text-[var(--text-dim)]">L <span className="down">{fmt(legend.low)}</span></span>
+              <span className="text-[var(--text-dim)]">
+                C <span className={legend.close >= legend.open ? "up font-semibold" : "down font-semibold"}>{fmt(legend.close)}</span>
+              </span>
+              <span className="text-[var(--text-dim)]">Vol <span className="text-[var(--accent-blue)]">{fmtBig(legend.volume)}</span></span>
             </div>
             {indicatorRows.length > 0 && (
-              <div className="flex gap-3 flex-wrap">
+              <div className="flex gap-3 flex-wrap text-[10.5px]">
                 {indicatorRows.map((r) => (
-                  <span key={r.label} className="dim">
+                  <span key={r.label} className="text-[var(--text-dim)]">
                     {r.label} <span style={{ color: r.color }}>{r.value}</span>
                   </span>
                 ))}

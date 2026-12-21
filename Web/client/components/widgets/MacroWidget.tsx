@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { getActiveRegions, type MarketRegion } from "@openterminal/shared";
-import { apiGet, fmt, pctClass, type MacroData } from "../../lib/api";
+import { apiGet, fmt, type MacroData } from "../../lib/api";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip } from "recharts";
 import { useTerminal } from "../../store/terminal";
 import Flash from "../Flash";
@@ -15,7 +15,6 @@ export default function MacroWidget() {
 
   const [region, setRegion] = useState<MarketRegion>("in");
 
-  // Reset back to India if user disables the currently selected global region
   useEffect(() => {
     if (!regions.includes(region)) setRegion("in");
   }, [regions, region]);
@@ -27,24 +26,24 @@ export default function MacroWidget() {
   });
 
   return (
-    <div>
+    <div className="flex flex-col h-full">
       {regions.length > 1 && (
-        <div className="flex gap-1 p-1 border-b border-[#161616]">
+        <div className="flex gap-1.5 p-2.5 border-b border-[var(--border)]">
           {regions.map((r) => (
             <button
               key={r}
               className={`term-btn ${region === r ? "active" : ""}`}
               onClick={() => setRegion(r)}
             >
-              {r === "in" ? "INDIA" : r.toUpperCase()}
+              {r === "in" ? "India" : r.toUpperCase()}
             </button>
           ))}
         </div>
       )}
       {error ? (
-        <div className="p-2 down">Error: {(error as Error).message}</div>
+        <div className="p-3.5 down text-xs">Error: {(error as Error).message}</div>
       ) : !data ? (
-        <div className="p-2 dim">Loading macro data…</div>
+        <div className="p-3.5 dim text-xs">Loading macro data…</div>
       ) : (
         <MacroBody data={data} region={region} setActiveSymbol={setActiveSymbol} />
       )}
@@ -69,51 +68,57 @@ function MacroBody({
       : "US Treasury Yield Curve";
 
   return (
-    <div>
-      <div className="px-2 py-1 dim text-[10px] uppercase flex justify-between flex-wrap gap-1">
-        <span>{title}</span>
-        <span className="flex gap-2">
+    <div className="flex-1 overflow-auto">
+      <div className="px-3 py-2.5 flex items-center justify-between flex-wrap gap-2 border-b border-[var(--row-divider)]">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+          {title}
+        </span>
+        <div className="flex gap-1.5 flex-wrap">
           {data.vix !== null && (
-            <span
-              className="cursor-pointer"
+            <button
+              className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10.5px] font-semibold cursor-pointer hover:opacity-90"
               onClick={() => setActiveSymbol(data.vixSymbol ?? (region === "in" ? "^INDIAVIX" : "^VIX"))}
             >
-              {data.vixLabel ?? "VIX"}{" "}
-              <Flash value={data.vix} className="amber">
-                {fmt(data.vix, 2)}
-              </Flash>
-            </span>
+              {data.vixLabel ?? "VIX"} <Flash value={data.vix}>{fmt(data.vix, 2)}</Flash>
+            </button>
           )}
           {data.policyRate !== null && (
-            <span>
-              {data.policyRateLabel ?? "Rate"}{" "}
-              <Flash value={data.policyRate} className="amber">
-                {fmt(data.policyRate, 2)}%
-              </Flash>
+            <span className="pill-neutral">
+              {data.policyRateLabel ?? "Rate"} <Flash value={data.policyRate} className="text-[var(--text)] ml-1">{fmt(data.policyRate, 2)}%</Flash>
             </span>
           )}
           {data.inflation !== null && (
-            <span>
-              {data.inflationLabel ?? "CPI"}{" "}
-              <Flash value={data.inflation} className="amber">
-                {fmt(data.inflation, 1)}%
-              </Flash>
+            <span className="pill-neutral">
+              {data.inflationLabel ?? "CPI"} <Flash value={data.inflation} className="text-[var(--text)] ml-1">{fmt(data.inflation, 1)}%</Flash>
             </span>
           )}
-        </span>
+        </div>
       </div>
 
       {data.yields.length >= 2 && (
-        <div className="h-24 px-1">
+        <div className="h-28 px-2 pt-2">
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data.yields} margin={{ top: 4, right: 12, bottom: 0, left: -22 }}>
-              <XAxis dataKey="tenor" stroke="#808080" fontSize={9} />
-              <YAxis stroke="#808080" fontSize={9} domain={["auto", "auto"]} />
+            <LineChart data={data.yields} margin={{ top: 6, right: 12, bottom: 2, left: -20 }}>
+              <XAxis dataKey="tenor" stroke="#64748B" fontSize={10} tickLine={false} axisLine={false} />
+              <YAxis stroke="#64748B" fontSize={10} domain={["auto", "auto"]} tickLine={false} axisLine={false} />
               <Tooltip
-                contentStyle={{ background: "#111", border: "1px solid #262626", fontSize: 10 }}
-                labelStyle={{ color: "#808080" }}
+                contentStyle={{
+                  background: "#151D2E",
+                  border: "1px solid #334155",
+                  borderRadius: "10px",
+                  fontSize: 11,
+                  color: "#F8FAFC",
+                }}
+                labelStyle={{ color: "#94A3B8" }}
               />
-              <Line type="monotone" dataKey="value" stroke="#ff9900" strokeWidth={1.5} dot={{ r: 2 }} />
+              <Line
+                type="monotone"
+                dataKey="value"
+                stroke="#F5B041"
+                strokeWidth={2}
+                dot={{ r: 3, fill: "#F5B041", strokeWidth: 0 }}
+                activeDot={{ r: 5, fill: "#10E3A0" }}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -128,21 +133,30 @@ function MacroBody({
           </tr>
         </thead>
         <tbody>
-          {data.indexes.map((q) => (
-            <tr key={q.symbol} onClick={() => setActiveSymbol(q.symbol)}>
-              <td>{q.label}</td>
-              <td>
-                <Flash value={q.price}>{fmt(q.price, 2, q.symbol === "USDINR=X" ? "INR" : undefined)}</Flash>
-              </td>
-              <td className={pctClass(q.changePercent)}>
-                <Flash value={q.changePercent}>{fmt(q.changePercent)}%</Flash>
-              </td>
-            </tr>
-          ))}
+          {data.indexes.map((q) => {
+            const isUp = (q.changePercent ?? 0) >= 0;
+            return (
+              <tr key={q.symbol} onClick={() => setActiveSymbol(q.symbol)}>
+                <td className="font-semibold text-[var(--text)]">{q.label}</td>
+                <td className="font-semibold text-[var(--text)]">
+                  <Flash value={q.price}>{fmt(q.price, 2, q.symbol === "USDINR=X" ? "INR" : undefined)}</Flash>
+                </td>
+                <td>
+                  <Flash value={q.changePercent} className={isUp ? "pill-up" : "pill-down"}>
+                    {q.changePercent !== null && q.changePercent !== undefined
+                      ? `${isUp ? "+" : ""}${fmt(q.changePercent)}%`
+                      : "—"}
+                  </Flash>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       {data.source && (
-        <div className="px-2 py-1 dim text-[9px] text-right">Source: {data.source}</div>
+        <div className="px-3 py-1.5 text-[10px] font-mono text-[var(--text-dim)] text-right border-t border-[var(--row-divider)]">
+          Source: {data.source}
+        </div>
       )}
     </div>
   );

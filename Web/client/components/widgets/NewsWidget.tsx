@@ -26,42 +26,53 @@ export default function NewsWidget({ widget }: { widget: WidgetInstance }) {
   });
 
   return (
-    <div>
-      <div className="flex gap-1 p-1 border-b border-[#161616]">
+    <div className="flex flex-col h-full">
+      <div className="flex gap-1.5 p-2.5 border-b border-[var(--border)] bg-[var(--panel)]/50 shrink-0">
         <button className={`term-btn ${mode === "india" ? "active" : ""}`} onClick={() => setMode("india")}>
-          INDIA MARKETS
+          India Markets
         </button>
         <button className={`term-btn ${mode === "symbol" ? "active" : ""}`} onClick={() => setMode("symbol")}>
           {formatDisplaySymbol(symbol)}
         </button>
         {(enabledMarkets.us || enabledMarkets.eu) && (
           <button className={`term-btn ${mode === "global" ? "active" : ""}`} onClick={() => setMode("global")}>
-            GLOBAL
+            Global
           </button>
         )}
       </div>
-      {isLoading && <div className="p-2 dim">Loading Indian market news…</div>}
-      {data.map((n, i) => {
-        const body = (
-          <>
-            <div className="truncate">{n.title}</div>
-            <div className="dim text-[10px]">
-              {n.publisher}
-              {n.publishedAt ? " · " + fmtISTTime(n.publishedAt) : ""}
+
+      <div className="flex-1 overflow-auto divide-y divide-[var(--row-divider)]">
+        {isLoading && <div className="p-3.5 dim text-xs">Loading Indian market news…</div>}
+        {data.map((n, i) => {
+          const body = (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="font-mono font-semibold uppercase tracking-wider text-[var(--amber)] truncate">
+                  {n.publisher}
+                </span>
+                {n.publishedAt && (
+                  <span className="font-mono text-[var(--text-dim)] shrink-0">
+                    {fmtISTTime(n.publishedAt)}
+                  </span>
+                )}
+              </div>
+              <div className="text-[12.5px] font-medium text-[var(--text)] leading-snug line-clamp-2 group-hover:text-[var(--amber)] transition-colors">
+                {n.title}
+              </div>
             </div>
-          </>
-        );
-        const className = "block px-2 py-1 border-b border-[#161616] hover:bg-[#161616]";
-        return isSafeHttpUrl(n.link) ? (
-          <a key={i} href={n.link} target="_blank" rel="noreferrer" className={className}>
-            {body}
-          </a>
-        ) : (
-          <div key={i} className={className}>
-            {body}
-          </div>
-        );
-      })}
+          );
+          const className = "block px-3.5 py-2.5 hover:bg-[var(--panel-2)] transition-colors group";
+          return isSafeHttpUrl(n.link) ? (
+            <a key={i} href={n.link} target="_blank" rel="noreferrer" className={className}>
+              {body}
+            </a>
+          ) : (
+            <div key={i} className={className}>
+              {body}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

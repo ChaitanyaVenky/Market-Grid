@@ -23,15 +23,17 @@ export default function TabsLayout() {
           backgroundColor: C.panel,
           borderTopColor: C.border,
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: 68,
+          paddingBottom: 10,
+          paddingTop: 8,
+          elevation: 12,
         },
         tabBarActiveTintColor: C.amber,
         tabBarInactiveTintColor: C.textDim,
         tabBarLabelStyle: {
-          fontFamily: FONTS.medium,
+          fontFamily: FONTS.semibold,
           fontSize: 11,
+          marginTop: 2,
         },
       }}
     >

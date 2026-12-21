@@ -74,47 +74,48 @@ function SymbolTag({ widget, activeSymbol }: { widget: WidgetInstance; activeSym
           if (e.key === "Escape") setEditing(false);
         }}
         onBlur={() => setEditing(false)}
-        className="ml-2 w-24 !border-0 !border-b !border-[var(--amber-dim)] bg-transparent text-[var(--text)] px-0 py-0 text-[12px] leading-none"
+        className="w-28 !py-0.5 !px-2 !text-[11px] font-mono bg-[var(--bg)] border border-[var(--amber)] rounded-md text-[var(--text)]"
       />
     );
   }
 
   return (
-    <span
-      className="ml-2 text-[var(--text)] cursor-pointer hover:text-[var(--amber)]"
-      title="Click to set this widget's ticker"
+    <button
+      type="button"
+      className="px-2 py-0.5 rounded-full bg-[var(--panel-2)] border border-[var(--border)] text-[11px] font-mono font-semibold text-[var(--amber)] hover:border-[var(--amber)]/50 transition-colors cursor-pointer"
+      title="Click to change this panel's ticker"
       onMouseDown={(e) => e.stopPropagation()}
       onClick={() => setEditing(true)}
     >
       {formatDisplaySymbol(shown)}
-    </span>
+    </button>
   );
 }
 
 const TITLES: Record<string, string> = {
-  quote: "Quote",
-  chart: "Chart",
+  quote: "Quote & Key Stats",
+  chart: "Interactive Chart",
   watchlist: "India Watchlist",
   news: "Market News",
   heatmap: "Sector Heatmap",
   screener: "Stock Screener",
-  crypto: "Crypto",
-  macro: "Macro / Indexes",
-  options: "F&O / Options Chain",
+  crypto: "Crypto Desk",
+  macro: "Macro & Indexes",
+  options: "F&O Options Chain",
   portfolio: "Portfolio",
   ai: "AI Assistant",
-  calendar: "Calendar",
-  insider: "US Insider",
+  calendar: "Market Calendar",
+  insider: "US Insider Trades",
   tv: "Live TV",
   recap: "Daily Recap",
 };
 
 const MOBILE_TABS: Array<{ id: WidgetType; label: string }> = [
-  { id: "macro", label: "MARKETS" },
-  { id: "watchlist", label: "WATCH" },
-  { id: "chart", label: "CHART" },
-  { id: "screener", label: "SCREENER" },
-  { id: "portfolio", label: "PORTFOLIO" },
+  { id: "macro", label: "Markets" },
+  { id: "watchlist", label: "Watch" },
+  { id: "chart", label: "Chart" },
+  { id: "screener", label: "Screener" },
+  { id: "portfolio", label: "Portfolio" },
 ];
 
 export default function Workspace() {
@@ -140,13 +141,16 @@ export default function Workspace() {
   // Responsive mobile-web experience matching the Android app's 5-tab layout
   if (isMobile) {
     return (
-      <div className="flex flex-col h-full">
-        <div className="flex-1 overflow-auto p-1 space-y-2">
+      <div className="flex flex-col h-full bg-[var(--bg)]">
+        <div className="flex-1 overflow-auto p-3 space-y-3">
           {mobileTab === "chart" ? (
             <>
               <div className="terminal-panel h-80">
                 <div className="panel-title">
-                  <span>CHART · {formatDisplaySymbol(activeSymbol)}</span>
+                  <span className="flex items-center gap-2">
+                    <span>Chart</span>
+                    <span className="pill-neutral text-[var(--amber)]">{formatDisplaySymbol(activeSymbol)}</span>
+                  </span>
                 </div>
                 <div className="flex-1 min-h-0">
                   <ChartWidget widget={{ id: "m-chart", type: "chart", linked: true }} />
@@ -154,13 +158,16 @@ export default function Workspace() {
               </div>
               <div className="terminal-panel">
                 <div className="panel-title">
-                  <span>QUOTE · {formatDisplaySymbol(activeSymbol)}</span>
+                  <span className="flex items-center gap-2">
+                    <span>Quote & Key Stats</span>
+                    <span className="pill-neutral text-[var(--amber)]">{formatDisplaySymbol(activeSymbol)}</span>
+                  </span>
                 </div>
                 <QuoteWidget widget={{ id: "m-quote", type: "quote", linked: true }} />
               </div>
               <div className="terminal-panel">
                 <div className="panel-title">
-                  <span>NEWS · {formatDisplaySymbol(activeSymbol)}</span>
+                  <span>News · {formatDisplaySymbol(activeSymbol)}</span>
                 </div>
                 <NewsWidget widget={{ id: "m-news", type: "news", linked: true }} />
               </div>
@@ -177,13 +184,15 @@ export default function Workspace() {
           )}
         </div>
 
-        <nav className="flex border-t border-[var(--border)] bg-[var(--panel-2)] shrink-0">
+        <nav className="flex border-t border-[var(--border)] bg-[var(--panel)]/95 backdrop-blur-md px-2 py-1.5 gap-1 shrink-0">
           {MOBILE_TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setMobileTab(t.id)}
-              className={`flex-1 py-2.5 text-[10px] font-bold tracking-wider ${
-                mobileTab === t.id ? "amber border-t-2 border-[var(--amber)]" : "dim"
+              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold transition-all ${
+                mobileTab === t.id
+                  ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                  : "text-[var(--text-dim)] hover:text-[var(--text)]"
               }`}
             >
               {t.label}
@@ -195,51 +204,64 @@ export default function Workspace() {
   }
 
   return (
-    <Grid
-      className="layout"
-      layout={layout}
-      cols={12}
-      rowHeight={30}
-      margin={[4, 4]}
-      draggableHandle=".panel-title"
-      onLayoutChange={(l) => setLayout(l.map(({ i, x, y, w, h }) => ({ i, x, y, w, h })))}
-    >
-      {widgets.map((w) => (
-        <div key={w.id}>
-          <div className="terminal-panel">
-            <div className="panel-title">
-              <span>
-                {TITLES[w.type]}
-                {symbolAware.has(w.type) && <SymbolTag widget={w} activeSymbol={activeSymbol} />}
-              </span>
-              <span className="flex gap-2 items-center">
-                {symbolAware.has(w.type) && (
+    <div className="p-2 min-h-full bg-[var(--bg)]">
+      <Grid
+        className="layout"
+        layout={layout}
+        cols={12}
+        rowHeight={32}
+        margin={[12, 12]}
+        containerPadding={[4, 4]}
+        draggableHandle=".panel-title"
+        onLayoutChange={(l) => setLayout(l.map(({ i, x, y, w, h }) => ({ i, x, y, w, h })))}
+      >
+        {widgets.map((w) => (
+          <div key={w.id}>
+            <div className="terminal-panel">
+              <div className="panel-title">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)] shrink-0" />
+                  <span className="truncate">{TITLES[w.type]}</span>
+                  {symbolAware.has(w.type) && <SymbolTag widget={w} activeSymbol={activeSymbol} />}
+                </div>
+                <div className="flex gap-1 items-center shrink-0">
+                  {symbolAware.has(w.type) && (
+                    <button
+                      title={w.linked ? "Linked to active ticker (click to unlink)" : "Unlinked (click to sync with active ticker)"}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={() => toggleLinked(w.id)}
+                      className={`p-1 rounded-md transition-colors cursor-pointer ${
+                        w.linked
+                          ? "text-[var(--amber)] bg-[var(--amber-soft)]"
+                          : "text-[var(--text-dim)] hover:text-[var(--text)] hover:bg-[var(--panel-2)]"
+                      }`}
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                      </svg>
+                    </button>
+                  )}
                   <button
-                    title={w.linked ? "Linked to active symbol (click to unlink)" : "Unlinked (click to link)"}
+                    title="Close panel"
                     onMouseDown={(e) => e.stopPropagation()}
-                    onClick={() => toggleLinked(w.id)}
-                    className={w.linked ? "text-[var(--amber)]" : "dim"}
+                    onClick={() => removeWidget(w.id)}
+                    className="p-1 rounded-md text-[var(--text-dim)] hover:text-[var(--down)] hover:bg-[var(--down-soft)] transition-colors cursor-pointer"
                   >
-                    ⛓
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
                   </button>
-                )}
-                <button
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onClick={() => removeWidget(w.id)}
-                  className="dim hover:text-[var(--down)]"
-                >
-                  ✕
-                </button>
-              </span>
-            </div>
-            <div className="flex-1 overflow-auto min-h-0">
-              <WidgetErrorBoundary name={TITLES[w.type]}>
-                <WidgetBody widget={w} />
-              </WidgetErrorBoundary>
+                </div>
+              </div>
+              <div className="flex-1 overflow-auto min-h-0">
+                <WidgetErrorBoundary name={TITLES[w.type]}>
+                  <WidgetBody widget={w} />
+                </WidgetErrorBoundary>
+              </div>
             </div>
           </div>
-        </div>
-      ))}
-    </Grid>
+        ))}
+      </Grid>
+    </div>
   );
 }

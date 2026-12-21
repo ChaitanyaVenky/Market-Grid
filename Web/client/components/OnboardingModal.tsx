@@ -80,20 +80,20 @@ export default function OnboardingModal() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-xl bg-[var(--panel)] border border-[var(--amber-dim)] rounded-xl overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[var(--panel-2)] border-b border-[var(--border)]">
-          <div className="flex items-center gap-2">
-            <span className="inline-block w-2.5 h-2.5 rounded-full bg-[var(--amber)]" />
-            <span className="font-bold tracking-widest text-xs">MARKET GRID</span>
-            <span className="px-1.5 py-0.5 text-[9px] rounded bg-[rgba(245,166,35,0.16)] amber font-bold">
+    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="w-full max-w-xl glass-surface rounded-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 bg-[var(--panel-2)]/80 border-b border-[var(--border)]">
+          <div className="flex items-center gap-2.5">
+            <img src="/icon-192.png" alt="Market Grid" className="w-6 h-6 rounded-md border border-[var(--amber)]/30" />
+            <span className="font-bold tracking-tight text-sm text-[var(--text)]">Market Grid</span>
+            <span className="px-2 py-0.5 text-[10px] rounded-full bg-[var(--amber-soft)] amber font-mono font-semibold">
               PRO DESK
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <span className="dim text-[10px] font-mono">STEP {step} OF 2</span>
+            <span className="dim text-[11px] font-mono">STEP {step} OF 2</span>
             {onboardingDone && (
-              <button className="dim hover:text-white text-xs" onClick={() => setOnboardingOpen(false)}>
+              <button className="dim hover:text-white text-xs p-1 cursor-pointer" onClick={() => setOnboardingOpen(false)}>
                 ✕
               </button>
             )}

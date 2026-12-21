@@ -132,7 +132,7 @@ export function FlashText({
 
   const backgroundColor = anim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["rgba(245,166,35,0)", "rgba(245,166,35,0.22)"],
+    outputRange: ["rgba(245,176,65,0)", "rgba(245,176,65,0.22)"],
   });
 
   return (
@@ -180,22 +180,26 @@ export function IndexHeroCard({
 }) {
   const valid = changePercent !== null && isFinite(changePercent);
   const isUp = valid && changePercent >= 0;
+  const topAccent = !valid ? C.border : isUp ? C.up : C.down;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.heroCard, pressed && styles.pressed]}>
+      <View style={[styles.heroTopSheen, { backgroundColor: `${topAccent}55` }]} />
       <View style={styles.heroHeaderRow}>
         <Text style={styles.heroLabel} numberOfLines={1}>
           {label}
         </Text>
-        <Ionicons
-          name={!valid ? "remove" : isUp ? "trending-up" : "trending-down"}
-          size={14}
-          color={!valid ? C.textDim : isUp ? C.up : C.down}
-        />
+        <View style={[styles.heroTrendBadge, { backgroundColor: !valid ? C.panelElevated : isUp ? C.upSoft : C.downSoft }]}>
+          <Ionicons
+            name={!valid ? "remove" : isUp ? "trending-up" : "trending-down"}
+            size={13}
+            color={!valid ? C.textDim : isUp ? C.up : C.down}
+          />
+        </View>
       </View>
       <FlashText value={price} style={styles.heroPrice}>
         {fmt(price, 2, currency)}
       </FlashText>
-      <View style={{ marginTop: 8, alignSelf: "flex-start" }}>
+      <View style={{ marginTop: 10, alignSelf: "flex-start" }}>
         <ChangePill value={changePercent} compact />
       </View>
     </Pressable>
@@ -365,10 +369,10 @@ const styles = StyleSheet.create({
   },
   segmentTrack: {
     flexDirection: "row",
-    backgroundColor: C.panel,
+    backgroundColor: C.bg,
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: 12,
+    borderRadius: 999,
     padding: 4,
     gap: 4,
   },
@@ -376,15 +380,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     paddingVertical: 8,
-    paddingHorizontal: 6,
-    borderRadius: 9,
+    paddingHorizontal: 8,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
   },
   segmentItemActive: {
-    backgroundColor: C.panelElevated,
-    borderWidth: 1,
-    borderColor: C.borderBright,
+    backgroundColor: C.amber,
   },
   segmentText: {
     fontFamily: FONTS.medium,
@@ -392,13 +394,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
   },
   segmentTextActive: {
-    fontFamily: FONTS.semibold,
-    color: C.amber,
+    fontFamily: FONTS.bold,
+    color: "#080B12",
   },
   avatar: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 999,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -413,30 +415,45 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   pill: {
-    paddingHorizontal: 9,
+    paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 8,
+    borderRadius: 999,
     minWidth: 68,
     alignItems: "center",
   },
   pillCompact: {
-    paddingHorizontal: 7,
+    paddingHorizontal: 8,
     paddingVertical: 3,
-    minWidth: 56,
-    borderRadius: 6,
+    minWidth: 58,
+    borderRadius: 999,
   },
   pillText: {
     fontFamily: FONTS.monoBold,
     fontSize: 11,
   },
   heroCard: {
-    width: 152,
+    width: 158,
     backgroundColor: C.panel,
     borderWidth: 1,
     borderColor: C.border,
     borderRadius: 16,
-    padding: 13,
+    padding: 14,
     marginRight: 10,
+    overflow: "hidden",
+  },
+  heroTopSheen: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+  },
+  heroTrendBadge: {
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
   },
   pressed: {
     opacity: 0.85,

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { detectMarket } from "@openterminal/shared";
+import { detectMarket, formatDisplaySymbol } from "@openterminal/shared";
 import { apiGet, type SearchResult } from "../lib/api";
 import { useTerminal } from "../store/terminal";
 
@@ -25,7 +25,6 @@ export default function CommandPalette() {
     staleTime: 300_000,
   });
 
-  // Partition into primary (enabled markets) vs on-demand global/crypto matches
   const primaryResults = results.filter((r) => {
     const m = r.market ?? detectMarket(r.symbol, r.exchange);
     if (m === "in") return true;
@@ -54,46 +53,71 @@ export default function CommandPalette() {
 
   return (
     <div
-      className="fixed inset-0 bg-black/75 z-50 flex items-start justify-center pt-16 px-3"
+      className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-start justify-center pt-20 px-4"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-[600px] bg-[var(--panel)] border border-[var(--amber-dim)]"
+        className="w-full max-w-[620px] rounded-2xl glass-surface overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setOpen(false);
-            if (e.key === "ArrowDown") setSelected((s) => Math.min(s + 1, ordered.length - 1));
-            if (e.key === "ArrowUp") setSelected((s) => Math.max(s - 1, 0));
-            if (e.key === "Enter" && ordered[selected]) pick(ordered[selected], e.shiftKey);
-          }}
-          placeholder="Search NSE/BSE stocks (e.g. Reliance, TCS, HDFC) or any global ticker…  (Shift+Enter = +Watchlist)"
-          className="w-full !border-0 !border-b !border-[var(--border)] px-3 py-2 text-[13px]"
-        />
-        <div className="max-h-96 overflow-auto">
-          {primaryResults.map((r, i) => (
-            <div
-              key={r.symbol + i}
-              onClick={() => pick(r)}
-              className={`px-3 py-1.5 flex gap-3 cursor-pointer ${
-                i === selected ? "bg-[#1f1a10] text-[var(--amber)]" : "hover:bg-[#161616]"
-              }`}
-            >
-              <span className="w-28 font-bold truncate">{r.symbol}</span>
-              <span className="flex-1 truncate">{r.name}</span>
-              <span className="dim">{r.exchange}</span>
-              <span className="dim w-14 text-right">{r.type}</span>
-            </div>
-          ))}
+        {/* Search Input Header */}
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--bg)]/60">
+          <svg
+            className="w-4 h-4 text-[var(--amber)] shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.25 5.25a7.5 7.5 0 0011.4 11.4z" />
+          </svg>
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setOpen(false);
+              if (e.key === "ArrowDown") setSelected((s) => Math.min(s + 1, ordered.length - 1));
+              if (e.key === "ArrowUp") setSelected((s) => Math.max(s - 1, 0));
+              if (e.key === "Enter" && ordered[selected]) pick(ordered[selected], e.shiftKey);
+            }}
+            placeholder="Search NSE/BSE stocks (Reliance, TCS, HDFC) or any global ticker…"
+            className="w-full !bg-transparent !border-0 !p-0 !shadow-none text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)]"
+          />
+          <kbd className="px-1.5 py-0.5 rounded bg-[var(--panel-2)] border border-[var(--border)] text-[10px] font-mono text-[var(--text-dim)]">
+            ESC
+          </kbd>
+        </div>
+
+        {/* Results List */}
+        <div className="max-h-96 overflow-auto p-1.5">
+          {primaryResults.map((r, i) => {
+            const initials = formatDisplaySymbol(r.symbol).slice(0, 2).toUpperCase();
+            return (
+              <div
+                key={r.symbol + i}
+                onClick={() => pick(r)}
+                className={`px-3 py-2 rounded-xl flex items-center gap-3 cursor-pointer transition-colors ${
+                  i === selected
+                    ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                    : "hover:bg-[var(--panel-2)] text-[var(--text)]"
+                }`}
+              >
+                <span className="w-7 h-7 rounded-full bg-[var(--panel-2)] border border-[var(--border)] flex items-center justify-center font-mono text-[10px] font-bold text-[var(--amber)] shrink-0">
+                  {initials}
+                </span>
+                <span className="w-28 font-mono font-semibold text-[12.5px] truncate">{r.symbol}</span>
+                <span className="flex-1 text-[12.5px] text-[var(--text-secondary)] truncate">{r.name}</span>
+                <span className="pill-neutral text-[10px]">{r.exchange}</span>
+                <span className="text-[10px] font-mono text-[var(--text-dim)] w-12 text-right">{r.type}</span>
+              </div>
+            );
+          })}
 
           {onDemandResults.length > 0 && (
             <>
-              <div className="px-3 py-1 text-[10px] uppercase tracking-wider dim bg-[var(--panel-2)] border-y border-[var(--border)]">
-                Global / Crypto (On Demand — currently hidden from navigation)
+              <div className="px-3 py-1.5 mt-1 text-[10px] font-mono uppercase tracking-wider text-[var(--text-dim)]">
+                Global / Crypto (On Demand)
               </div>
               {onDemandResults.map((r, idx) => {
                 const i = primaryResults.length + idx;
@@ -102,23 +126,25 @@ export default function CommandPalette() {
                   <div
                     key={r.symbol + i}
                     onClick={() => pick(r)}
-                    className={`px-3 py-1.5 flex gap-2 items-center cursor-pointer ${
-                      i === selected ? "bg-[#1f1a10] text-[var(--amber)]" : "hover:bg-[#161616]"
+                    className={`px-3 py-2 rounded-xl flex gap-2.5 items-center cursor-pointer transition-colors ${
+                      i === selected
+                        ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                        : "hover:bg-[var(--panel-2)] text-[var(--text)]"
                     }`}
                   >
-                    <span className="w-24 font-bold truncate">{r.symbol}</span>
-                    <span className="flex-1 truncate">{r.name}</span>
-                    <span className="dim text-[10px]">{r.exchange}</span>
+                    <span className="w-24 font-mono font-semibold text-[12.5px] truncate">{r.symbol}</span>
+                    <span className="flex-1 text-[12.5px] text-[var(--text-secondary)] truncate">{r.name}</span>
+                    <span className="text-[10px] font-mono text-[var(--text-dim)]">{r.exchange}</span>
                     {m !== "in" && (
                       <button
-                        className="term-btn text-[9px] py-0 px-1.5"
+                        className="term-btn !py-0.5 !px-2 !text-[10px]"
                         onClick={(e) => {
                           e.stopPropagation();
                           toggleMarket(m, true);
                           pick(r);
                         }}
                       >
-                        + ENABLE {m.toUpperCase()}
+                        + Enable {m.toUpperCase()}
                       </button>
                     )}
                   </div>
@@ -127,9 +153,23 @@ export default function CommandPalette() {
             </>
           )}
 
-          {query && ordered.length === 0 && (
-            <div className="px-3 py-3 dim">No results for “{query}”</div>
+          {!query && (
+            <div className="px-4 py-6 text-center text-[12px] text-[var(--text-dim)]">
+              Type a company name or ticker symbol to jump straight to its chart & quote.
+            </div>
           )}
+
+          {query && ordered.length === 0 && (
+            <div className="px-4 py-6 text-center text-[12px] text-[var(--text-dim)]">
+              No results found for “{query}”
+            </div>
+          )}
+        </div>
+
+        {/* Footer Shortcuts */}
+        <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--border)] bg-[var(--bg)]/50 text-[10.5px] font-mono text-[var(--text-dim)]">
+          <span>↑↓ Navigate · ↵ Open</span>
+          <span>⇧↵ Open &amp; Add to Watchlist</span>
         </div>
       </div>
     </div>

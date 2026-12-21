@@ -1,32 +1,32 @@
 /**
- * Sovereign Obsidian & Molten Gold — Unified Terminal Theme (Web + Android).
- * Combines clean modern sans-serif UI typography with crisp tabular monospace
- * figures for prices, % pills, tickers, and live timestamps.
+ * Market Grid — Obsidian Glass & Molten Gold Unified Design System (Web + Android).
+ * Pairs Plus Jakarta Sans for readable UI headings with tabular JetBrains Mono
+ * figures for live prices, percentage pills, tickers, and timestamps.
  */
 export const TERMINAL_THEME = {
   colors: {
-    bg: "#06080C",
-    panel: "#0E131B",
-    panelElevated: "#141B26",
-    panelGlass: "#111824",
-    border: "#1F293A",
-    borderBright: "#2D3B52",
-    rowDivider: "#161E2B",
-    rowHover: "#182232",
-    selectedBg: "#241D10",
-    amber: "#F5A623",
-    amberSoft: "rgba(245, 166, 35, 0.16)",
-    amberDim: "#B87A14",
-    up: "#00D09C",
-    upSoft: "rgba(0, 208, 156, 0.14)",
-    down: "#FF4D5E",
-    downSoft: "rgba(255, 77, 94, 0.14)",
+    bg: "#080B12",
+    panel: "#101622",
+    panelElevated: "#151D2E",
+    panelGlass: "rgba(16, 22, 34, 0.88)",
+    border: "#1E293B",
+    borderBright: "#334155",
+    rowDivider: "#172030",
+    rowHover: "#1B253A",
+    selectedBg: "rgba(245, 176, 65, 0.12)",
+    amber: "#F5B041",
+    amberSoft: "rgba(245, 176, 65, 0.14)",
+    amberDim: "#C78A28",
+    up: "#10E3A0",
+    upSoft: "rgba(16, 227, 160, 0.14)",
+    down: "#FF5266",
+    downSoft: "rgba(255, 82, 102, 0.14)",
     accentBlue: "#38BDF8",
     accentPurple: "#A78BFA",
-    text: "#F3F5F8",
+    text: "#F8FAFC",
     textSecondary: "#94A3B8",
     textDim: "#64748B",
-    flashWhite: "rgba(245, 166, 35, 0.28)",
+    flashWhite: "rgba(245, 176, 65, 0.28)",
   },
   typography: {
     sansWeb: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -39,7 +39,7 @@ export const TERMINAL_THEME = {
   },
   layout: {
     borderWidth: 1,
-    radius: 12,
+    radius: 14,
     radiusSm: 8,
     radiusPill: 999,
   },
