@@ -123,14 +123,14 @@ export default function QuoteWidget({ widget }: { widget: WidgetInstance }) {
       </div>
 
       {/* Visual Range Bars */}
-      <div className="space-y-2.5 p-2.5 rounded-xl bg-[var(--panel-2)]/55 border border-[var(--border)]">
+      <div className="space-y-3 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
         <RangeBar
           label="Day Range"
           low={data.low}
           high={data.high}
           current={data.price}
           ccy={ccy}
-          gradient="bg-gradient-to-r from-[#FF5266] via-[#F5B041] to-[#10E3A0]"
+          gradient="bg-gradient-to-r from-[#EF4444] via-[#3B82F6] to-[#10B981]"
         />
         <RangeBar
           label="52-Week Range"
@@ -138,7 +138,7 @@ export default function QuoteWidget({ widget }: { widget: WidgetInstance }) {
           high={data.week52High}
           current={data.price}
           ccy={ccy}
-          gradient="bg-gradient-to-r from-[#38BDF8] via-[#F5B041] to-[#10E3A0]"
+          gradient="bg-gradient-to-r from-[#38BDF8] via-[#3B82F6] to-[#10B981]"
         />
       </div>
 

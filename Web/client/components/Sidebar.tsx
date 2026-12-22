@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { apiGet, fmt, type MacroData } from "../lib/api";
 import { useTerminal, type WidgetType } from "../store/terminal";
 
 type NavItem = {
@@ -11,7 +13,7 @@ type NavItem = {
 };
 
 const iconProps = {
-  className: "w-4 h-4 shrink-0",
+  className: "w-[17px] h-[17px] shrink-0",
   fill: "none",
   viewBox: "0 0 24 24",
   stroke: "currentColor",
@@ -74,7 +76,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
-    title: "Intelligence",
+    title: "Research",
     items: [
       {
         type: "news",
@@ -88,7 +90,7 @@ const GROUPS: Array<{ title: string; items: NavItem[] }> = [
       },
       {
         type: "macro",
-        label: "India Macro",
+        label: "Macro & Indices",
         icon: (
           <svg {...iconProps}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -180,11 +182,20 @@ export default function Sidebar() {
   const resetWorkspace = useTerminal((s) => s.resetWorkspace);
   const enabledMarkets = useTerminal((s) => s.enabledMarkets);
   const widgets = useTerminal((s) => s.widgets);
+  const setActiveSymbol = useTerminal((s) => s.setActiveSymbol);
+
+  const { data: macro } = useQuery({
+    queryKey: ["macro", "in"],
+    queryFn: () => apiGet<MacroData>("/api/macro?region=in"),
+    refetchInterval: 30_000,
+  });
 
   const activeTypes = new Set(widgets.map((w) => w.type));
+  const nifty = macro?.indexes.find((i) => i.symbol === "^NSEI");
+  const sensex = macro?.indexes.find((i) => i.symbol === "^BSESN");
 
   return (
-    <nav className="hidden md:flex w-48 bg-[var(--panel)] border-r border-[var(--border)] flex-col shrink-0 py-3 px-2.5 overflow-y-auto select-none">
+    <nav className="hidden md:flex w-56 bg-[var(--panel)] border-r border-[var(--border)] flex-col shrink-0 py-4 px-3 overflow-y-auto select-none">
       <div className="space-y-5 flex-1">
         {GROUPS.map((group) => {
           const visible = group.items.filter((item) => {
@@ -196,7 +207,7 @@ export default function Sidebar() {
 
           return (
             <div key={group.title}>
-              <div className="px-2.5 mb-1.5 text-[10px] font-mono font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+              <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
                 {group.title}
               </div>
               <div className="space-y-0.5">
@@ -206,11 +217,11 @@ export default function Sidebar() {
                     <button
                       key={item.type}
                       onClick={() => addWidget(item.type)}
-                      title={`Add ${item.label} panel to workspace`}
-                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[12.5px] font-medium transition-all cursor-pointer group ${
+                      title={`Add ${item.label} panel`}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] transition-all cursor-pointer group ${
                         isOpen
-                          ? "bg-[var(--amber-soft)] text-[var(--amber)] border-l-2 border-[var(--amber)]"
-                          : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)] hover:text-[var(--text)]"
+                          ? "bg-[var(--amber-soft)] text-[var(--amber)] font-semibold"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)] hover:text-[var(--text)] font-medium"
                       }`}
                     >
                       <span className="flex items-center gap-2.5 truncate">
@@ -220,7 +231,7 @@ export default function Sidebar() {
                         <span className="truncate">{item.label}</span>
                       </span>
                       {item.shortcut && (
-                        <span className="text-[10px] font-mono text-[var(--text-dim)] opacity-70 shrink-0">
+                        <span className="text-[10.5px] font-mono text-[var(--text-dim)] opacity-60 shrink-0">
                           {item.shortcut}
                         </span>
                       )}
@@ -233,10 +244,51 @@ export default function Sidebar() {
         })}
       </div>
 
+      {/* Live Nifty 50 & Sensex Quick-Glance Card */}
+      {(nifty || sensex) && (
+        <div className="mt-4 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] space-y-2.5">
+          {nifty && (
+            <button
+              onClick={() => setActiveSymbol(nifty.symbol)}
+              className="w-full text-left hover:opacity-85 transition-opacity cursor-pointer"
+            >
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[var(--text-secondary)]">NIFTY 50</span>
+                <span className={`font-mono font-semibold ${(nifty.changePercent ?? 0) >= 0 ? "up" : "down"}`}>
+                  {(nifty.changePercent ?? 0) >= 0 ? "+" : ""}
+                  {fmt(nifty.changePercent)}%
+                </span>
+              </div>
+              <div className="font-mono font-bold text-[14px] text-[var(--text)] mt-0.5">
+                {fmt(nifty.price, 2)}
+              </div>
+            </button>
+          )}
+          {nifty && sensex && <div className="h-px bg-[var(--border)]" />}
+          {sensex && (
+            <button
+              onClick={() => setActiveSymbol(sensex.symbol)}
+              className="w-full text-left hover:opacity-85 transition-opacity cursor-pointer"
+            >
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-[var(--text-secondary)]">SENSEX</span>
+                <span className={`font-mono font-semibold ${(sensex.changePercent ?? 0) >= 0 ? "up" : "down"}`}>
+                  {(sensex.changePercent ?? 0) >= 0 ? "+" : ""}
+                  {fmt(sensex.changePercent)}%
+                </span>
+              </div>
+              <div className="font-mono font-bold text-[14px] text-[var(--text)] mt-0.5">
+                {fmt(sensex.price, 2)}
+              </div>
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="pt-3 mt-3 border-t border-[var(--border)]">
         <button
           onClick={resetWorkspace}
-          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-[12px] font-medium text-[var(--text-dim)] hover:text-[var(--down)] hover:bg-[var(--down-soft)] transition-all cursor-pointer"
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] font-medium text-[var(--text-dim)] hover:text-[var(--down)] hover:bg-[var(--down-soft)] transition-all cursor-pointer"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />

@@ -28,14 +28,14 @@ const ts = (t: number) => t as UTCTimestamp;
 const toMap = (pts: Point[]) => new Map(pts.map((p) => [p.time, p.value]));
 
 const INDICATOR_COLOR: Record<string, string> = {
-  SMA20: "#38BDF8",
-  SMA50: "#F5B041",
-  SMA200: "#A78BFA",
-  EMA20: "#FB923C",
-  VWAP: "#2DD4BF",
-  RSI: "#F5B041",
-  BOLL: "#F5B041",
-  MACD: "#38BDF8",
+  SMA20: "#3B82F6",
+  SMA50: "#F59E0B",
+  SMA200: "#8B5CF6",
+  EMA20: "#06B6D4",
+  VWAP: "#10B981",
+  RSI: "#3B82F6",
+  BOLL: "#6366F1",
+  MACD: "#3B82F6",
 };
 
 export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
@@ -44,8 +44,16 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
   const [chartType, setChartType] = useState<ChartType>("candles");
   const [active, setActive] = useState<Set<Indicator>>(new Set(["SMA20"]));
   const [legend, setLegend] = useState<Candle | null>(null);
+  const [isLight, setIsLight] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
+
+  useEffect(() => {
+    const syncTheme = () => setIsLight(document.documentElement.classList.contains("light"));
+    syncTheme();
+    window.addEventListener("mg-theme-change", syncTheme);
+    return () => window.removeEventListener("mg-theme-change", syncTheme);
+  }, []);
 
   const { data: candles, error } = useQuery({
     queryKey: ["history", symbol, range],
@@ -135,31 +143,31 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
 
     const chart = createChart(el, {
       layout: {
-        background: { color: "#0B101B" },
-        textColor: "#94A3B8",
+        background: { color: isLight ? "#FFFFFF" : "#0D111A" },
+        textColor: isLight ? "#475569" : "#94A3B8",
         fontSize: 11,
         fontFamily: "JetBrains Mono, monospace",
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: "rgba(30, 41, 59, 0.45)" },
-        horzLines: { color: "rgba(30, 41, 59, 0.45)" },
+        vertLines: { color: isLight ? "rgba(226, 232, 240, 0.85)" : "rgba(34, 41, 58, 0.55)" },
+        horzLines: { color: isLight ? "rgba(226, 232, 240, 0.85)" : "rgba(34, 41, 58, 0.55)" },
       },
       crosshair: {
         mode: 0,
-        vertLine: { color: "rgba(245, 176, 65, 0.45)", labelBackgroundColor: "#151D2E" },
-        horzLine: { color: "rgba(245, 176, 65, 0.45)", labelBackgroundColor: "#151D2E" },
+        vertLine: { color: "rgba(59, 130, 246, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
+        horzLine: { color: "rgba(59, 130, 246, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
       },
-      timeScale: { borderColor: "#1E293B", timeVisible: range === "1D" || range === "5D" },
-      rightPriceScale: { borderColor: "#1E293B" },
+      timeScale: { borderColor: isLight ? "#E2E8F0" : "#22293A", timeVisible: range === "1D" || range === "5D" },
+      rightPriceScale: { borderColor: isLight ? "#E2E8F0" : "#22293A" },
       autoSize: true,
       handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
       handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
     });
     chartRef.current = chart;
 
-    const upColor = "#10E3A0";
-    const downColor = "#FF5266";
+    const upColor = isLight ? "#059669" : "#10B981";
+    const downColor = isLight ? "#DC2626" : "#EF4444";
 
     if (chartType === "candles") {
       chart
@@ -178,15 +186,15 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
     } else if (chartType === "line") {
       chart
-        .addSeries(LineSeries, { color: "#F5B041", lineWidth: 2 })
+        .addSeries(LineSeries, { color: "#3B82F6", lineWidth: 2 })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     } else {
       chart
         .addSeries(AreaSeries, {
-          lineColor: "#F5B041",
+          lineColor: "#3B82F6",
           lineWidth: 2,
-          topColor: "rgba(245, 176, 65, 0.28)",
-          bottomColor: "rgba(245, 176, 65, 0.0)",
+          topColor: "rgba(59, 130, 246, 0.25)",
+          bottomColor: "rgba(59, 130, 246, 0.0)",
         })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     }
@@ -197,7 +205,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       candles.map((c) => ({
         time: ts(c.time),
         value: c.volume,
-        color: c.close >= c.open ? "rgba(16, 227, 160, 0.26)" : "rgba(255, 82, 102, 0.26)",
+        color: c.close >= c.open ? "rgba(16, 185, 129, 0.24)" : "rgba(239, 68, 68, 0.24)",
       }))
     );
 
@@ -254,7 +262,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       chart.remove();
       chartRef.current = null;
     };
-  }, [candles, chartType, indicatorData, range, byTime]);
+  }, [candles, chartType, indicatorData, range, byTime, isLight]);
 
   const toggleIndicator = (ind: Indicator) =>
     setActive((prev) => {
@@ -274,9 +282,9 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
             <button
               key={r}
               onClick={() => setRange(r)}
-              className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-md text-[11.5px] font-mono font-semibold transition-all cursor-pointer ${
                 range === r
-                  ? "bg-[var(--amber)] text-[#080B12]"
+                  ? "bg-[var(--amber)] text-white"
                   : "text-[var(--text-secondary)] hover:text-[var(--text)]"
               }`}
             >
@@ -325,9 +333,9 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
 
       {error && <div className="p-3 down text-xs">Error: {(error as Error).message}</div>}
 
-      <div className="relative flex-1 min-h-0 bg-[#0B101B]">
+      <div className="relative flex-1 min-h-0 bg-[var(--chart-bg)]">
         {legend && (
-          <div className="absolute top-2.5 left-3 z-10 flex flex-col gap-1 text-[11px] font-mono pointer-events-none bg-[rgba(16,22,34,0.82)] backdrop-blur-md border border-[var(--border)] px-3 py-1.5 rounded-xl max-w-[95%]">
+          <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-0.5 text-[11px] font-mono pointer-events-none bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] px-2.5 py-1.5 rounded-xl max-w-[calc(100%-78px)]">
             <div className="flex gap-3 flex-wrap">
               <span className="text-[var(--text-dim)]">O <span className="text-[var(--text)]">{fmt(legend.open)}</span></span>
               <span className="text-[var(--text-dim)]">H <span className="up">{fmt(legend.high)}</span></span>

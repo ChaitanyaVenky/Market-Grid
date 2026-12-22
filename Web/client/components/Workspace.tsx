@@ -204,13 +204,13 @@ export default function Workspace() {
   }
 
   return (
-    <div className="p-2 min-h-full bg-[var(--bg)]">
+    <div className="p-3 min-h-full bg-[var(--bg)]">
       <Grid
         className="layout"
         layout={layout}
         cols={12}
-        rowHeight={32}
-        margin={[12, 12]}
+        rowHeight={34}
+        margin={[16, 16]}
         containerPadding={[4, 4]}
         draggableHandle=".panel-title"
         onLayoutChange={(l) => setLayout(l.map(({ i, x, y, w, h }) => ({ i, x, y, w, h })))}
@@ -219,8 +219,7 @@ export default function Workspace() {
           <div key={w.id}>
             <div className="terminal-panel">
               <div className="panel-title">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)] shrink-0" />
+                <div className="flex items-center gap-2.5 min-w-0">
                   <span className="truncate">{TITLES[w.type]}</span>
                   {symbolAware.has(w.type) && <SymbolTag widget={w} activeSymbol={activeSymbol} />}
                 </div>

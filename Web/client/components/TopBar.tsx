@@ -36,13 +36,36 @@ export default function TopBar() {
   const enabledMarkets = useTerminal((s) => s.enabledMarkets);
   const toggleMarket = useTerminal((s) => s.toggleMarket);
   const setOnboardingOpen = useTerminal((s) => s.setOnboardingOpen);
-
   const { user, loading: authLoading, syncing, configured: authConfigured, signIn, signOut, error: authError } = useAuth();
 
   const [marketsMenuOpen, setMarketsMenuOpen] = useState(false);
   const [integrityOpen, setIntegrityOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const isLight = document.documentElement.classList.contains("light");
+    setTheme(isLight ? "light" : "dark");
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    if (next === "light") {
+      document.documentElement.classList.remove("dark");
+      document.documentElement.classList.add("light");
+    } else {
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
+    }
+    try {
+      localStorage.setItem("mg-theme", next);
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent("mg-theme-change", { detail: next }));
+  };
 
   const { data: status } = useQuery({
     queryKey: ["status"],
@@ -75,65 +98,57 @@ export default function TopBar() {
     ...(enabledMarkets.eu ? ["EU"] : []),
     ...(enabledMarkets.crypto ? ["CRYPTO"] : []),
   ];
+  const compactMarketLabel =
+    activeLabels.length <= 2 ? activeLabels.join(" · ") : `IN +${activeLabels.length - 1}`;
 
   const statusPillStyle = nse.open
-    ? "bg-[var(--up-soft)] border-[var(--up)]/25 text-[var(--up)]"
+    ? "bg-[var(--up-soft)] text-[var(--up)]"
     : nse.preOpen
-    ? "bg-[var(--amber-soft)] border-[var(--amber)]/30 text-[var(--amber)]"
-    : "bg-[var(--panel-2)] border-[var(--border)] text-[var(--text-secondary)]";
+    ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+    : "bg-[var(--panel-2)] border border-[var(--border)] text-[var(--text-secondary)]";
 
   const statusDotColor = nse.open ? "bg-[var(--up)]" : nse.preOpen ? "bg-[var(--amber)]" : "bg-[var(--text-dim)]";
-
   const integrityVerified = integrity?.status === "verified";
   const integrityDegraded = integrity?.status === "degraded";
 
   return (
     <header
       ref={menuRef}
-      className="relative flex items-center gap-3 px-4 h-14 bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
+      className="relative flex items-center gap-3 px-5 h-[60px] bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
     >
-      {/* Left: Brand & Live NSE Status Pill */}
-      <div className="flex items-center gap-3 shrink-0">
+      {/* Left: Clean Brand & Calm Live Status Pill */}
+      <div className="flex items-center gap-3.5 shrink-0">
         <div className="flex items-center gap-2.5">
           <img
             src="/icon-192.png"
             alt="Market Grid"
-            className="w-7 h-7 rounded-lg shrink-0 border border-[var(--amber)]/30 shadow-sm"
+            className="w-8 h-8 rounded-lg shrink-0 border border-[var(--border)]"
           />
-          <span className="text-[15px] font-bold tracking-tight text-[var(--text)]">
+          <span className="font-display text-[16px] font-bold tracking-tight text-[var(--text)]">
             Market Grid
           </span>
         </div>
 
-        <div className={`hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-full border text-[11px] font-mono ${statusPillStyle}`}>
+        <div className={`hidden sm:flex items-center gap-2 px-3 py-1 rounded-full text-[11.5px] font-medium ${statusPillStyle}`}>
           <span className="relative flex h-2 w-2">
             {nse.open && (
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${statusDotColor} opacity-75`} />
             )}
             <span className={`relative inline-flex rounded-full h-2 w-2 ${statusDotColor}`} />
           </span>
-          <span className="font-semibold tracking-wide">{nse.label}</span>
-          <span className="opacity-40">·</span>
-          <span>IST <ClockText tz="Asia/Kolkata" /></span>
+          <span>{nse.label}</span>
+          <span className="opacity-35">·</span>
+          <span className="font-mono text-[11px]">
+            <ClockText tz="Asia/Kolkata" /> IST
+          </span>
         </div>
-
-        {enabledMarkets.us && (
-          <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--text-dim)] font-mono">
-            NY <span className="text-[var(--text-secondary)]"><ClockText tz="America/New_York" /></span>
-          </span>
-        )}
-        {enabledMarkets.eu && (
-          <span className="hidden xl:inline-flex items-center gap-1 text-[11px] text-[var(--text-dim)] font-mono">
-            LDN <span className="text-[var(--text-secondary)]"><ClockText tz="Europe/London" /></span>
-          </span>
-        )}
       </div>
 
-      {/* Center: Spacious Command Search Bar */}
-      <div className="flex-1 max-w-lg mx-auto px-2">
+      {/* Center: Spacious Modern Command Search Bar */}
+      <div className="flex-1 min-w-0 max-w-md mx-auto px-1">
         <button
           onClick={() => setCommandOpen(true)}
-          className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[var(--bg)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer"
+          className="w-full min-w-0 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer"
         >
           <svg
             className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] transition-colors shrink-0"
@@ -144,20 +159,37 @@ export default function TopBar() {
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.25 5.25a7.5 7.5 0 0011.4 11.4z" />
           </svg>
-          <span className="px-1.5 py-0.5 rounded bg-[var(--panel-2)] text-[var(--amber)] font-mono font-semibold text-[11px] shrink-0">
+          <span className="px-2 py-0.5 rounded-md bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-semibold text-[11px] shrink-0">
             {formatDisplaySymbol(activeSymbol)}
           </span>
-          <span className="text-[12px] text-[var(--text-dim)] truncate flex-1">
-            Search NSE/BSE stocks, Nifty, Crypto…
+          <span className="text-[13px] text-[var(--text-dim)] truncate flex-1">
+            Search NSE/BSE stocks, Nifty 50, Crypto…
           </span>
-          <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded bg-[var(--panel-2)] border border-[var(--border)] text-[10px] font-mono text-[var(--text-secondary)] shrink-0">
+          <kbd className="hidden md:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--panel)] border border-[var(--border)] text-[11px] font-mono text-[var(--text-dim)] shrink-0">
             ⌘K
           </kbd>
         </button>
       </div>
 
-      {/* Right: Markets Popover, Data Verified Badge, AI Status & Customize CTA */}
+      {/* Right: Theme Toggle, Markets, Data Audit, Customize & Account */}
       <div className="flex items-center gap-2 shrink-0">
+        {/* Light / Dark Mode Toggle */}
+        <button
+          onClick={toggleTheme}
+          title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          className="p-2 rounded-lg bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-all cursor-pointer"
+        >
+          {theme === "dark" ? (
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+          ) : (
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          )}
+        </button>
+
         {/* Markets Selector */}
         <div className="relative">
           <button
@@ -165,28 +197,28 @@ export default function TopBar() {
             onClick={() => {
               setMarketsMenuOpen((v) => !v);
               setIntegrityOpen(false);
+              setAccountOpen(false);
             }}
           >
-            <span className="text-[var(--text-dim)] hidden lg:inline">Markets:</span>
-            <span className="font-mono text-[var(--amber)] font-semibold">{activeLabels.join(" · ")}</span>
+            <span className="font-mono font-semibold text-[var(--text)]">{compactMarketLabel}</span>
             <svg className="w-3.5 h-3.5 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
           </button>
 
           {marketsMenuOpen && (
-            <div className="absolute right-0 top-10 w-72 rounded-xl glass-surface z-50 p-3.5">
+            <div className="absolute right-0 top-11 w-72 rounded-2xl glass-surface z-50 p-4">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[12px] font-bold text-[var(--text)]">Visible Markets</span>
-                <span className="text-[10px] font-mono text-[var(--amber)] uppercase">India First</span>
+                <span className="font-display text-[13px] font-bold text-[var(--text)]">Visible Markets</span>
+                <span className="text-[10.5px] font-mono text-[var(--amber)] font-semibold">INDIA FIRST</span>
               </div>
-              <p className="text-[11px] text-[var(--text-secondary)] mb-3 leading-relaxed">
-                India (NSE/BSE) is always primary. Toggle global desks whenever you need them.
+              <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
+                India (NSE/BSE) is primary. Enable global desks whenever you want to track them.
               </p>
               <div className="space-y-1">
-                <div className="flex items-center justify-between py-2 px-2.5 rounded-lg bg-[var(--panel-2)]/70">
-                  <span className="text-[12px] font-medium text-[var(--text)]">India (NSE / BSE)</span>
-                  <span className="pill-up text-[10px]">PRIMARY</span>
+                <div className="flex items-center justify-between py-2 px-3 rounded-xl bg-[var(--panel-2)]">
+                  <span className="text-[12.5px] font-medium text-[var(--text)]">India (NSE / BSE)</span>
+                  <span className="pill-up text-[10px]">Primary</span>
                 </div>
                 {(
                   [
@@ -197,12 +229,12 @@ export default function TopBar() {
                 ).map(([key, label]) => (
                   <label
                     key={key}
-                    className="flex items-center justify-between py-2 px-2.5 rounded-lg cursor-pointer hover:bg-[var(--panel-2)] transition-colors"
+                    className="flex items-center justify-between py-2 px-3 rounded-xl cursor-pointer hover:bg-[var(--panel-2)] transition-colors"
                   >
-                    <span className="text-[12px] text-[var(--text-secondary)]">{label}</span>
+                    <span className="text-[12.5px] text-[var(--text-secondary)]">{label}</span>
                     <input
                       type="checkbox"
-                      className="accent-[#F5B041] w-4 h-4 rounded cursor-pointer"
+                      className="accent-[#3B82F6] w-4 h-4 rounded cursor-pointer"
                       checked={enabledMarkets[key]}
                       onChange={() => toggleMarket(key)}
                     />
@@ -213,17 +245,18 @@ export default function TopBar() {
           )}
         </div>
 
-        {/* Data Authenticity Badge */}
-        <div className="relative hidden lg:block">
+        {/* Data Verified Chip */}
+        <div className="relative hidden xl:block">
           <button
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[11px] font-mono transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
               integrityOpen
-                ? "border-[var(--amber)]/50 bg-[var(--amber-soft)] text-[var(--amber)]"
+                ? "border-[var(--amber)] bg-[var(--amber-soft)] text-[var(--amber)]"
                 : "border-[var(--border)] bg-[var(--panel-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)]"
             }`}
             onClick={() => {
               setIntegrityOpen((v) => !v);
               setMarketsMenuOpen(false);
+              setAccountOpen(false);
             }}
             title="Inspect live cross-source Indian data authenticity checks"
           >
@@ -236,23 +269,21 @@ export default function TopBar() {
             >
               <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z" />
             </svg>
-            <span>
-              {integrityVerified ? "Data Verified" : integrityDegraded ? "Data Check" : "Verifying"}
-            </span>
+            <span>{integrityVerified ? "Verified" : integrityDegraded ? "Check" : "Live"}</span>
           </button>
 
           {integrityOpen && integrity && (
-            <div className="absolute right-0 top-10 w-[400px] rounded-xl glass-surface z-50 p-4">
+            <div className="absolute right-0 top-11 w-[400px] rounded-2xl glass-surface z-50 p-4">
               <div className="flex justify-between items-center mb-1.5">
-                <span className="text-[12px] font-bold text-[var(--text)]">
+                <span className="font-display text-[13px] font-bold text-[var(--text)]">
                   Indian Data Authenticity Audit
                 </span>
-                <span className="text-[10px] font-mono text-[var(--text-dim)]">{integrity.checkedAtIST}</span>
+                <span className="text-[11px] font-mono text-[var(--text-dim)]">{integrity.checkedAtIST}</span>
               </div>
-              <p className="text-[11px] text-[var(--text-secondary)] mb-3 leading-relaxed">
+              <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
                 {integrity.disclaimer}
               </p>
-              <div className="rounded-lg overflow-hidden border border-[var(--border)] mb-2.5">
+              <div className="rounded-xl overflow-hidden border border-[var(--border)] mb-2.5">
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -276,7 +307,7 @@ export default function TopBar() {
                   </tbody>
                 </table>
               </div>
-              <div className="text-[10px] text-[var(--text-dim)]">
+              <div className="text-[11px] text-[var(--text-dim)]">
                 Mode: <span className="text-[var(--text)] font-mono">{integrity.providerMode.toUpperCase()}</span> ·{" "}
                 {integrity.bhavcopy.note}
               </div>
@@ -284,26 +315,20 @@ export default function TopBar() {
           )}
         </div>
 
-        {/* AI Engine Indicator */}
+        {/* AI Ready Pill */}
         {status?.ai && (
-          <span
-            className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] text-[10.5px] font-mono font-semibold"
-            title="AI Assistant connected"
-          >
+          <span className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--accent-blue-soft)] text-[var(--accent-blue)] text-[11px] font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-blue)]" />
-            AI Ready
+            AI
           </span>
         )}
 
-        {/* Customize Desk Primary CTA */}
-        <button
-          className="term-btn-primary shrink-0"
-          onClick={() => setOnboardingOpen(true)}
-        >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+        {/* Customize Desk Button */}
+        <button className="term-btn shrink-0" onClick={() => setOnboardingOpen(true)}>
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
           </svg>
-          <span className="hidden sm:inline">Customize Desk</span>
+          <span className="hidden lg:inline">Customize</span>
         </button>
 
         {/* Google Sign-In / Synced Account Menu */}
@@ -317,7 +342,7 @@ export default function TopBar() {
                     setMarketsMenuOpen(false);
                     setIntegrityOpen(false);
                   }}
-                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)]/50 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all cursor-pointer"
                   title={user.email ?? "Signed in with Google"}
                 >
                   {user.photoURL ? (
@@ -325,56 +350,54 @@ export default function TopBar() {
                       src={user.photoURL}
                       alt={user.displayName ?? "User"}
                       referrerPolicy="no-referrer"
-                      className="w-6 h-6 rounded-full object-cover border border-[var(--amber)]/40"
+                      className="w-7 h-7 rounded-full object-cover"
                     />
                   ) : (
-                    <span className="w-6 h-6 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-bold text-[11px] flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-display font-bold text-xs flex items-center justify-center">
                       {(user.displayName ?? user.email ?? "U").slice(0, 1).toUpperCase()}
                     </span>
                   )}
-                  <span className="hidden xl:inline text-[11.5px] font-semibold text-[var(--text)] max-w-[110px] truncate">
+                  <span className="hidden md:inline text-[12.5px] font-semibold text-[var(--text)] max-w-[110px] truncate">
                     {user.displayName?.split(" ")[0] ?? "Account"}
                   </span>
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${syncing ? "bg-[var(--amber)] animate-pulse" : "bg-[var(--up)]"}`}
+                    className={`w-2 h-2 rounded-full ${syncing ? "bg-[var(--amber)] animate-pulse" : "bg-[var(--up)]"}`}
                     title={syncing ? "Syncing to Cloud Firestore…" : "Cloud Sync Active"}
                   />
                 </button>
 
                 {accountOpen && (
-                  <div className="absolute right-0 top-10 w-64 rounded-xl glass-surface z-50 p-3.5">
-                    <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border)]">
+                  <div className="absolute right-0 top-11 w-64 rounded-2xl glass-surface z-50 p-4">
+                    <div className="flex items-center gap-3 pb-3 border-b border-[var(--border)]">
                       {user.photoURL ? (
                         <img
                           src={user.photoURL}
                           alt={user.displayName ?? "User"}
                           referrerPolicy="no-referrer"
-                          className="w-9 h-9 rounded-full object-cover border border-[var(--amber)]/40"
+                          className="w-10 h-10 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="w-9 h-9 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-bold text-sm flex items-center justify-center">
+                        <span className="w-10 h-10 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-display font-bold text-sm flex items-center justify-center">
                           {(user.displayName ?? user.email ?? "U").slice(0, 1).toUpperCase()}
                         </span>
                       )}
                       <div className="min-w-0">
-                        <div className="text-[12.5px] font-bold text-[var(--text)] truncate">
+                        <div className="font-display text-[13.5px] font-bold text-[var(--text)] truncate">
                           {user.displayName ?? "Market Grid User"}
                         </div>
-                        <div className="text-[11px] text-[var(--text-dim)] truncate">{user.email}</div>
+                        <div className="text-[11.5px] text-[var(--text-dim)] truncate">{user.email}</div>
                       </div>
                     </div>
-                    <div className="py-2.5 flex items-center justify-between text-[11px]">
-                      <span className="text-[var(--text-secondary)]">Firestore Sync</span>
-                      <span className="pill-up text-[10px]">
-                        {syncing ? "Syncing…" : "Synced"}
-                      </span>
+                    <div className="py-3 flex items-center justify-between text-[12px]">
+                      <span className="text-[var(--text-secondary)]">Cloud Sync</span>
+                      <span className="pill-up text-[10.5px]">{syncing ? "Syncing…" : "Synced"}</span>
                     </div>
                     <button
                       onClick={() => {
                         setAccountOpen(false);
                         signOut();
                       }}
-                      className="w-full mt-1 py-1.5 px-3 rounded-lg bg-[var(--down-soft)] text-[var(--down)] font-semibold text-[11.5px] hover:opacity-90 transition-opacity cursor-pointer"
+                      className="w-full py-2 px-3 rounded-xl bg-[var(--down-soft)] text-[var(--down)] font-semibold text-[12.5px] hover:opacity-90 transition-opacity cursor-pointer"
                     >
                       Sign Out
                     </button>
@@ -385,16 +408,16 @@ export default function TopBar() {
               <button
                 onClick={signIn}
                 disabled={authLoading}
-                title={authError ?? "Sign in with Google to sync your Portfolio & Watchlist"}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border-bright)] hover:border-[var(--amber)] text-[11.5px] font-semibold text-[var(--text)] transition-all cursor-pointer"
+                title={authError ?? "Sign in with Google to save your Portfolio & Watchlist"}
+                className="term-btn-primary"
               >
                 <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-                  <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
-                  <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
-                  <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                  <path fill="#ffffff" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                  <path fill="#ffffff" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
+                  <path fill="#ffffff" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
+                  <path fill="#ffffff" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
                 </svg>
-                <span className="hidden md:inline">Sign in</span>
+                <span>Sign in</span>
               </button>
             )}
           </div>
