@@ -328,7 +328,11 @@ export default function TopBar() {
         {/* Get Desktop & Mobile Apps Popover */}
         <div className="relative shrink-0">
           <button
-            className={`term-btn ${appsOpen ? "active" : ""}`}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-semibold transition-all cursor-pointer ${
+              appsOpen
+                ? "border-[var(--amber)] bg-[var(--amber-soft)] text-[var(--amber)]"
+                : "border-[var(--border)] bg-[var(--panel-2)] text-[var(--text)] hover:border-[var(--amber)]/60 hover:bg-[var(--panel-hover)]"
+            }`}
             onClick={() => {
               setAppsOpen((v) => !v);
               setMarketsMenuOpen(false);
@@ -337,10 +341,13 @@ export default function TopBar() {
             }}
             title="Download Market Grid for Windows (.exe) & Android (.apk)"
           >
-            <svg className="w-3.5 h-3.5 text-[var(--amber)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+            <svg className="w-3.5 h-3.5 text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span className="hidden lg:inline">Get Apps</span>
+            <span className="hidden lg:inline">Download</span>
+            <svg className={`w-3 h-3 opacity-60 transition-transform ${appsOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
           </button>
 
           {appsOpen && (

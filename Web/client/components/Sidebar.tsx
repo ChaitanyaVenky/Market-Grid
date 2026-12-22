@@ -285,29 +285,73 @@ export default function Sidebar() {
         </div>
       )}
 
-      {/* Direct App Downloads Card */}
-      <div className="mt-3 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)] mb-2">
-          Get Native Apps
+      {/* Polished Native Apps Card */}
+      <div className="mt-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
+        <div className="flex items-center justify-between px-1 mb-2">
+          <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+            Apps
+          </span>
+          <span className="px-1.5 py-0.5 rounded-md bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[9.5px] font-semibold">
+            v2.1
+          </span>
         </div>
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="space-y-1.5">
           <a
             href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-Setup-2.1.0-win-x64.exe"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] text-[11px] font-semibold text-[var(--text)] hover:text-[var(--amber)] transition-all"
-            title="Download Windows x64 Installer (.exe)"
+            className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] hover:shadow-sm transition-all group"
+            title="Download Market Grid for Windows (x64 Installer)"
           >
-            <span>Win .exe</span>
+            <span className="w-7 h-7 rounded-md bg-[#0078D4]/12 text-[#0EA5E9] flex items-center justify-center shrink-0">
+              <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M3 5.548l7.354-1.003v7.107H3V5.548zm0 12.904l7.354 1.003v-7.018H3v6.015zm8.165 1.114L21 21v-8.563h-9.835v7.129zm0-15.132v7.218H21V3l-9.835 1.434z" />
+              </svg>
+            </span>
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="text-[12px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)] transition-colors">
+                Windows
+              </div>
+              <div className="text-[10px] text-[var(--text-dim)]">x64 Installer</div>
+            </div>
+            <svg
+              className="w-3.5 h-3.5 text-[var(--text-dim)] group-hover:text-[var(--amber)] group-hover:translate-y-0.5 transition-all shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
           </a>
+
           <a
             href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-v2.1.0-android.apk"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] text-[11px] font-semibold text-[var(--text)] hover:text-[var(--amber)] transition-all"
-            title="Download Android APK (.apk)"
+            className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] hover:shadow-sm transition-all group"
+            title="Download Market Grid for Android (APK)"
           >
-            <span>Android</span>
+            <span className="w-7 h-7 rounded-md bg-[var(--up-soft)] text-[var(--up)] flex items-center justify-center shrink-0">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 00-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67a.643.643 0 00-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 001 18h22a10.78 10.78 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" />
+              </svg>
+            </span>
+            <div className="flex-1 min-w-0 leading-tight">
+              <div className="text-[12px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)] transition-colors">
+                Android
+              </div>
+              <div className="text-[10px] text-[var(--text-dim)]">Direct APK</div>
+            </div>
+            <svg
+              className="w-3.5 h-3.5 text-[var(--text-dim)] group-hover:text-[var(--amber)] group-hover:translate-y-0.5 transition-all shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
           </a>
         </div>
       </div>
