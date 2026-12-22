@@ -10,12 +10,19 @@
 </p>
 
 <p align="center">
+  <a href="https://marketgrid-one.vercel.app">
+    <img src="https://img.shields.io/badge/Live%20Web%20Terminal-marketgrid--one.vercel.app-10E3A0?style=for-the-badge&logo=vercel&logoColor=080B12" alt="Live Web Terminal" />
+  </a>
   <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.0.0-F5A623?style=for-the-badge" alt="Release v1.0.0" />
+    <img src="https://img.shields.io/badge/Release-v1.0.0-F5B041?style=for-the-badge" alt="Release v1.0.0" />
   </a>
   <img src="https://img.shields.io/badge/Android-APK-00E676?style=for-the-badge&logo=android&logoColor=06080C" alt="Android APK" />
   <img src="https://img.shields.io/badge/Windows-x64%20Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows x64" />
   <img src="https://img.shields.io/badge/Web-Next.js%2015-111827?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Web Next.js 15" />
+</p>
+
+<p align="center">
+  <strong>Live Web App:</strong> <a href="https://marketgrid-one.vercel.app">https://marketgrid-one.vercel.app</a> (Google Sign-In + Cloud Firestore sync enabled)
 </p>
 
 ---

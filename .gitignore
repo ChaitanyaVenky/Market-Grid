@@ -13,6 +13,8 @@ node_modules/
 *.aab
 
 # Web
+Web/.vercel/
+Web/.env.local
 Web/shared/dist/
 Web/server/dist/
 Web/client/.next/

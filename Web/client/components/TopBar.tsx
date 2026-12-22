@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { getNSEMarketState, formatDisplaySymbol } from "@openterminal/shared";
 import { apiGet, type IntegrityStatus } from "../lib/api";
 import { useTerminal } from "../store/terminal";
+import { useAuth } from "./AuthProvider";
 
 type Status = {
   ok: boolean;
@@ -36,8 +37,11 @@ export default function TopBar() {
   const toggleMarket = useTerminal((s) => s.toggleMarket);
   const setOnboardingOpen = useTerminal((s) => s.setOnboardingOpen);
 
+  const { user, loading: authLoading, syncing, configured: authConfigured, signIn, signOut, error: authError } = useAuth();
+
   const [marketsMenuOpen, setMarketsMenuOpen] = useState(false);
   const [integrityOpen, setIntegrityOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   const { data: status } = useQuery({
@@ -57,6 +61,7 @@ export default function TopBar() {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMarketsMenuOpen(false);
         setIntegrityOpen(false);
+        setAccountOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
@@ -300,6 +305,100 @@ export default function TopBar() {
           </svg>
           <span className="hidden sm:inline">Customize Desk</span>
         </button>
+
+        {/* Google Sign-In / Synced Account Menu */}
+        {authConfigured && (
+          <div className="relative shrink-0">
+            {user ? (
+              <>
+                <button
+                  onClick={() => {
+                    setAccountOpen((v) => !v);
+                    setMarketsMenuOpen(false);
+                    setIntegrityOpen(false);
+                  }}
+                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)]/50 transition-all cursor-pointer"
+                  title={user.email ?? "Signed in with Google"}
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName ?? "User"}
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-full object-cover border border-[var(--amber)]/40"
+                    />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-bold text-[11px] flex items-center justify-center">
+                      {(user.displayName ?? user.email ?? "U").slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden xl:inline text-[11.5px] font-semibold text-[var(--text)] max-w-[110px] truncate">
+                    {user.displayName?.split(" ")[0] ?? "Account"}
+                  </span>
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${syncing ? "bg-[var(--amber)] animate-pulse" : "bg-[var(--up)]"}`}
+                    title={syncing ? "Syncing to Cloud Firestore…" : "Cloud Sync Active"}
+                  />
+                </button>
+
+                {accountOpen && (
+                  <div className="absolute right-0 top-10 w-64 rounded-xl glass-surface z-50 p-3.5">
+                    <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--border)]">
+                      {user.photoURL ? (
+                        <img
+                          src={user.photoURL}
+                          alt={user.displayName ?? "User"}
+                          referrerPolicy="no-referrer"
+                          className="w-9 h-9 rounded-full object-cover border border-[var(--amber)]/40"
+                        />
+                      ) : (
+                        <span className="w-9 h-9 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-bold text-sm flex items-center justify-center">
+                          {(user.displayName ?? user.email ?? "U").slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-[12.5px] font-bold text-[var(--text)] truncate">
+                          {user.displayName ?? "Market Grid User"}
+                        </div>
+                        <div className="text-[11px] text-[var(--text-dim)] truncate">{user.email}</div>
+                      </div>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between text-[11px]">
+                      <span className="text-[var(--text-secondary)]">Firestore Sync</span>
+                      <span className="pill-up text-[10px]">
+                        {syncing ? "Syncing…" : "Synced"}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setAccountOpen(false);
+                        signOut();
+                      }}
+                      className="w-full mt-1 py-1.5 px-3 rounded-lg bg-[var(--down-soft)] text-[var(--down)] font-semibold text-[11.5px] hover:opacity-90 transition-opacity cursor-pointer"
+                    >
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                onClick={signIn}
+                disabled={authLoading}
+                title={authError ?? "Sign in with Google to sync your Portfolio & Watchlist"}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border-bright)] hover:border-[var(--amber)] text-[11.5px] font-semibold text-[var(--text)] transition-all cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
+                  <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z" />
+                  <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
+                  <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
+                </svg>
+                <span className="hidden md:inline">Sign in</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </header>
   );

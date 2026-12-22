@@ -2,7 +2,8 @@ import * as yahoo from "./yahoo.js";
 import * as tradingview from "./tradingview.js";
 import * as fred from "./fred.js";
 import { cached } from "../cache.js";
-import { db } from "../db.js";
+
+const historyMemCache = new Map<string, { payload: yahoo.Candle[]; updated_at: number }>();
 
 export type IndiaProviderMode = "public" | "truedata" | "broker-oauth";
 
@@ -300,18 +301,11 @@ export async function getIndiaHistory(
   const key = `in:${symbol.toUpperCase()}:${range}:${interval}`;
   const now = Date.now();
 
-  // Serve fresh SQLite cache (< 10 minutes old) immediately
-  const cachedRow = db
-    .prepare("SELECT payload, updated_at FROM candle_cache WHERE cache_key = ?")
-    .get(key) as { payload: string; updated_at: number } | undefined;
+  // Serve fresh in-memory cache (< 10 minutes old) immediately
+  const cachedRow = historyMemCache.get(key);
 
   if (cachedRow && now - cachedRow.updated_at < 10 * 60_000) {
-    try {
-      const parsed = JSON.parse(cachedRow.payload) as yahoo.Candle[];
-      if (parsed.length > 0) return parsed;
-    } catch {
-      // ignore corrupt cache
-    }
+    if (cachedRow.payload.length > 0) return cachedRow.payload;
   }
 
   // Try direct fetch across Yahoo query1 and query2 endpoints
@@ -345,9 +339,11 @@ export async function getIndiaHistory(
         candles.push({ time: ts[i], open: o, high: h, low: l, close: c, volume: q.volume?.[i] ?? 0 });
       }
       if (candles.length > 0) {
-        db.prepare(
-          "INSERT OR REPLACE INTO candle_cache (cache_key, payload, updated_at) VALUES (?, ?, ?)"
-        ).run(key, JSON.stringify(candles), now);
+        if (historyMemCache.size > 200) {
+          const oldest = historyMemCache.keys().next().value;
+          if (oldest) historyMemCache.delete(oldest);
+        }
+        historyMemCache.set(key, { payload: candles, updated_at: now });
         return candles;
       }
     } catch {
@@ -355,14 +351,9 @@ export async function getIndiaHistory(
     }
   }
 
-  // Stale SQLite cache fallback if upstream is temporarily rate-limited
-  if (cachedRow) {
-    try {
-      const parsed = JSON.parse(cachedRow.payload) as yahoo.Candle[];
-      if (parsed.length > 0) return parsed;
-    } catch {
-      // ignore
-    }
+  // Stale in-memory cache fallback if upstream is temporarily rate-limited
+  if (cachedRow && cachedRow.payload.length > 0) {
+    return cachedRow.payload;
   }
 
   throw new Error(`No historical candle data available for ${symbol}`);

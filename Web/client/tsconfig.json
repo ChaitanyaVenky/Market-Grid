@@ -16,7 +16,8 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./*"],
-      "@openterminal/shared": ["../shared/dist/index"]
+      "@openterminal/shared": ["../shared/dist/index"],
+      "@openterminal/server-serverless": ["../server/dist/serverless"]
     }
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
