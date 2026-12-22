@@ -285,6 +285,33 @@ export default function Sidebar() {
         </div>
       )}
 
+      {/* Direct App Downloads Card */}
+      <div className="mt-3 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-dim)] mb-2">
+          Get Native Apps
+        </div>
+        <div className="grid grid-cols-2 gap-1.5">
+          <a
+            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-Setup-2.1.0-win-x64.exe"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] text-[11px] font-semibold text-[var(--text)] hover:text-[var(--amber)] transition-all"
+            title="Download Windows x64 Installer (.exe)"
+          >
+            <span>Win .exe</span>
+          </a>
+          <a
+            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-v2.1.0-android.apk"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] text-[11px] font-semibold text-[var(--text)] hover:text-[var(--amber)] transition-all"
+            title="Download Android APK (.apk)"
+          >
+            <span>Android</span>
+          </a>
+        </div>
+      </div>
+
       <div className="pt-3 mt-3 border-t border-[var(--border)]">
         <button
           onClick={resetWorkspace}

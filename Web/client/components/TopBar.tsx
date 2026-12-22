@@ -41,6 +41,7 @@ export default function TopBar() {
   const [marketsMenuOpen, setMarketsMenuOpen] = useState(false);
   const [integrityOpen, setIntegrityOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [appsOpen, setAppsOpen] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +86,7 @@ export default function TopBar() {
         setMarketsMenuOpen(false);
         setIntegrityOpen(false);
         setAccountOpen(false);
+        setAppsOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
@@ -322,6 +324,96 @@ export default function TopBar() {
             AI
           </span>
         )}
+
+        {/* Get Desktop & Mobile Apps Popover */}
+        <div className="relative shrink-0">
+          <button
+            className={`term-btn ${appsOpen ? "active" : ""}`}
+            onClick={() => {
+              setAppsOpen((v) => !v);
+              setMarketsMenuOpen(false);
+              setIntegrityOpen(false);
+              setAccountOpen(false);
+            }}
+            title="Download Market Grid for Windows (.exe) & Android (.apk)"
+          >
+            <svg className="w-3.5 h-3.5 text-[var(--amber)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span className="hidden lg:inline">Get Apps</span>
+          </button>
+
+          {appsOpen && (
+            <div className="absolute right-0 top-11 w-80 rounded-2xl glass-surface z-50 p-4">
+              <div className="flex items-center justify-between mb-1">
+                <span className="font-display text-[13.5px] font-bold text-[var(--text)]">
+                  Download Market Grid
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
+                  v2.1.0
+                </span>
+              </div>
+              <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
+                Install the standalone desktop or mobile app with built-in Google Sign-In &amp; Cloud Sync.
+              </p>
+
+              <div className="space-y-2">
+                <a
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-Setup-2.1.0-win-x64.exe"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
+                >
+                  <span className="w-9 h-9 rounded-lg bg-[#0078D4]/15 text-[#38BDF8] flex items-center justify-center shrink-0">
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M3 5.548l7.354-1.003v7.107H3V5.548zm0 12.904l7.354 1.003v-7.018H3v6.015zm8.165 1.114L21 21v-8.563h-9.835v7.129zm0-15.132v7.218H21V3l-9.835 1.434z" />
+                    </svg>
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
+                      Windows Desktop (.exe)
+                    </div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · 142 MB</div>
+                  </div>
+                  <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                </a>
+
+                <a
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-v2.1.0-android.apk"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
+                >
+                  <span className="w-9 h-9 rounded-lg bg-[var(--up-soft)] text-[var(--up)] flex items-center justify-center shrink-0">
+                    <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 00-.83.22l-1.88 3.24a11.463 11.463 0 00-8.94 0L5.65 5.67a.643.643 0 00-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 001 18h22a10.78 10.78 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" />
+                    </svg>
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
+                      Android App (.apk)
+                    </div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · 70 MB</div>
+                  </div>
+                  <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                </a>
+              </div>
+
+              <a
+                href="https://github.com/ChaitanyaVenky/Market-Grid/releases/latest"
+                target="_blank"
+                rel="noreferrer"
+                className="block mt-3 pt-2.5 border-t border-[var(--border)] text-center text-[11.5px] font-medium text-[var(--amber)] hover:underline"
+              >
+                View all releases on GitHub →
+              </a>
+            </div>
+          )}
+        </div>
 
         {/* Customize Desk Button */}
         <button className="term-btn shrink-0" onClick={() => setOnboardingOpen(true)}>
