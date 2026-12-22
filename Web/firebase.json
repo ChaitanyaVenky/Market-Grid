@@ -9,10 +9,8 @@
         "supportEmail": "chaitanyavenkataporandla@gmail.com",
         "authorizedRedirectUris": [
           "https://marketgrid-f0254.firebaseapp.com/__/auth/handler",
-          "https://marketgrid.prismkit.dpdns.org/__/auth/handler",
           "https://marketgrid-one.vercel.app/__/auth/handler",
-          "http://localhost:3000",
-          "http://localhost:3005"
+          "http://localhost:3000"
         ]
       }
     }
