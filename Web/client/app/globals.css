@@ -9,11 +9,11 @@
   --border: #22293a;
   --border-bright: #33405c;
   --row-divider: #1b2232;
-  /* Primary Brand Accent: Electric Royal Blue (kept under --amber alias too so every widget updates cleanly) */
-  --amber: #3b82f6;
-  --amber-hover: #2563eb;
-  --amber-dim: #1d4ed8;
-  --amber-soft: rgba(59, 130, 246, 0.14);
+  /* Primary Brand Accent: Crisp Mint-Teal (replaces blue in Dark Mode for an ultra-modern wealth/trading look) */
+  --amber: #14b8a6;
+  --amber-hover: #0d9488;
+  --amber-dim: #0f766e;
+  --amber-soft: rgba(20, 184, 166, 0.14);
   --up: #10b981;
   --up-soft: rgba(16, 185, 129, 0.14);
   --down: #ef4444;
@@ -41,10 +41,10 @@ html.light {
   --border: #e2e8f0;
   --border-bright: #cbd5e1;
   --row-divider: #f1f5f9;
-  --amber: #2563eb;
-  --amber-hover: #1d4ed8;
-  --amber-dim: #1e40af;
-  --amber-soft: rgba(37, 99, 235, 0.1);
+  --amber: #0f766e;
+  --amber-hover: #115e59;
+  --amber-dim: #134e4a;
+  --amber-soft: rgba(15, 118, 110, 0.11);
   --up: #059669;
   --up-soft: rgba(5, 150, 105, 0.12);
   --down: #dc2626;
@@ -249,7 +249,7 @@ table.data-table tbody tr:last-child td {
 }
 @keyframes flash-white-anim {
   0% {
-    background-color: rgba(59, 130, 246, 0.22);
+    background-color: rgba(20, 184, 166, 0.22);
   }
   100% {
     background-color: transparent;
@@ -300,7 +300,7 @@ button.term-btn:hover {
   background: var(--panel-hover);
 }
 button.term-btn.active {
-  border-color: rgba(59, 130, 246, 0.4);
+  border-color: rgba(20, 184, 166, 0.45);
   color: var(--amber);
   background: var(--amber-soft);
   font-weight: 600;

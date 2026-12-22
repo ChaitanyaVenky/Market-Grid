@@ -130,7 +130,7 @@ export default function QuoteWidget({ widget }: { widget: WidgetInstance }) {
           high={data.high}
           current={data.price}
           ccy={ccy}
-          gradient="bg-gradient-to-r from-[#EF4444] via-[#3B82F6] to-[#10B981]"
+          gradient="bg-gradient-to-r from-[#EF4444] via-[#14B8A6] to-[#10B981]"
         />
         <RangeBar
           label="52-Week Range"
@@ -138,7 +138,7 @@ export default function QuoteWidget({ widget }: { widget: WidgetInstance }) {
           high={data.week52High}
           current={data.price}
           ccy={ccy}
-          gradient="bg-gradient-to-r from-[#38BDF8] via-[#3B82F6] to-[#10B981]"
+          gradient="bg-gradient-to-r from-[#38BDF8] via-[#14B8A6] to-[#10B981]"
         />
       </div>
 

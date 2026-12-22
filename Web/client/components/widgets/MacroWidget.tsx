@@ -114,9 +114,9 @@ function MacroBody({
               <Line
                 type="monotone"
                 dataKey="value"
-                stroke="#3B82F6"
+                stroke="#14B8A6"
                 strokeWidth={2}
-                dot={{ r: 3, fill: "#3B82F6", strokeWidth: 0 }}
+                dot={{ r: 3, fill: "#14B8A6", strokeWidth: 0 }}
                 activeDot={{ r: 5, fill: "#10B981" }}
               />
             </LineChart>

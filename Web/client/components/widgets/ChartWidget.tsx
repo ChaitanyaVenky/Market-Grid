@@ -28,14 +28,14 @@ const ts = (t: number) => t as UTCTimestamp;
 const toMap = (pts: Point[]) => new Map(pts.map((p) => [p.time, p.value]));
 
 const INDICATOR_COLOR: Record<string, string> = {
-  SMA20: "#3B82F6",
+  SMA20: "#14B8A6",
   SMA50: "#F59E0B",
-  SMA200: "#8B5CF6",
-  EMA20: "#06B6D4",
+  SMA200: "#A78BFA",
+  EMA20: "#38BDF8",
   VWAP: "#10B981",
-  RSI: "#3B82F6",
-  BOLL: "#6366F1",
-  MACD: "#3B82F6",
+  RSI: "#14B8A6",
+  BOLL: "#818CF8",
+  MACD: "#14B8A6",
 };
 
 export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
@@ -155,8 +155,8 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       },
       crosshair: {
         mode: 0,
-        vertLine: { color: "rgba(59, 130, 246, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
-        horzLine: { color: "rgba(59, 130, 246, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
+        vertLine: { color: "rgba(20, 184, 166, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
+        horzLine: { color: "rgba(20, 184, 166, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
       },
       timeScale: { borderColor: isLight ? "#E2E8F0" : "#22293A", timeVisible: range === "1D" || range === "5D" },
       rightPriceScale: { borderColor: isLight ? "#E2E8F0" : "#22293A" },
@@ -186,15 +186,15 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
     } else if (chartType === "line") {
       chart
-        .addSeries(LineSeries, { color: "#3B82F6", lineWidth: 2 })
+        .addSeries(LineSeries, { color: "#14B8A6", lineWidth: 2 })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     } else {
       chart
         .addSeries(AreaSeries, {
-          lineColor: "#3B82F6",
+          lineColor: "#14B8A6",
           lineWidth: 2,
-          topColor: "rgba(59, 130, 246, 0.25)",
-          bottomColor: "rgba(59, 130, 246, 0.0)",
+          topColor: "rgba(20, 184, 166, 0.25)",
+          bottomColor: "rgba(20, 184, 166, 0.0)",
         })
         .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
     }

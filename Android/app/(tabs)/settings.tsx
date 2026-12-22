@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Image,
@@ -17,6 +17,13 @@ import { POPULAR_CRYPTO_COINS, TERMINAL_THEME } from "../../src/shared";
 import { FONTS } from "../../src/lib/fonts";
 import { useMobileTerminal } from "../../src/store/terminal";
 import { Card, SectionHeader, SettingsRow } from "../../src/components/TerminalUI";
+import {
+  clearGoogleUser,
+  getStoredGoogleUser,
+  launchGoogleSignIn,
+  pullWatchlistFromCloud,
+  type MobileGoogleUser,
+} from "../../src/lib/googleAuth";
 
 const C = TERMINAL_THEME.colors;
 
@@ -30,6 +37,33 @@ export default function SettingsScreen() {
   const resetDefaults = useMobileTerminal((s) => s.resetDefaults);
 
   const [coinDraft, setCoinDraft] = useState("");
+  const [googleUser, setGoogleUser] = useState<MobileGoogleUser | null>(null);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  useEffect(() => {
+    getStoredGoogleUser().then(setGoogleUser);
+  }, []);
+
+  const handleSyncNow = async () => {
+    if (!googleUser) return;
+    setSyncingCloud(true);
+    try {
+      const list = await pullWatchlistFromCloud(googleUser);
+      if (list && list.length > 0) {
+        useMobileTerminal.setState({ watchlist: list });
+        Alert.alert("Synced", `Synced ${list.length} watchlist symbols from your Google account.`);
+      } else {
+        Alert.alert("Cloud Sync", "Your session token may have expired. Sign in again to refresh sync.");
+      }
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await clearGoogleUser();
+    setGoogleUser(null);
+  };
 
   const activeList = [
     ...(enabledMarkets.in ? ["India"] : []),
@@ -70,7 +104,7 @@ export default function SettingsScreen() {
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Clean Brand Header Card */}
-        <Card style={{ marginBottom: 22 }}>
+        <Card style={{ marginBottom: 16 }}>
           <View style={styles.profileRow}>
             <Image source={require("../../assets/icon.png")} style={styles.brandEmblemImg} />
             <View style={{ flex: 1 }}>
@@ -80,6 +114,47 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </View>
+        </Card>
+
+        {/* Google Sign-In & Cloud Sync Card */}
+        <SectionHeader
+          title="Google Cloud Account"
+          subtitle="Sync your watchlist & desk with marketgrid-one.vercel.app"
+        />
+        <Card padded={false} style={{ marginBottom: 22 }}>
+          {googleUser ? (
+            <>
+              <SettingsRow
+                icon="logo-google"
+                iconColor={C.amber}
+                title={googleUser.name || "Google Account"}
+                subtitle={googleUser.email || "Cloud Sync Connected"}
+                onPress={handleSyncNow}
+                right={
+                  <Text style={{ color: C.amber, fontFamily: FONTS.semibold, fontSize: 12 }}>
+                    {syncingCloud ? "Syncing…" : "Sync"}
+                  </Text>
+                }
+              />
+              <SettingsRow
+                icon="log-out-outline"
+                iconColor={C.down}
+                title="Sign Out"
+                subtitle="Disconnect Google account from this device"
+                onPress={handleSignOut}
+                isLast
+              />
+            </>
+          ) : (
+            <SettingsRow
+              icon="logo-google"
+              iconColor={C.amber}
+              title="Sign in with Google"
+              subtitle="Sign in via browser to sync your saved Watchlist from Cloud Firestore"
+              onPress={() => launchGoogleSignIn()}
+              isLast
+            />
+          )}
         </Card>
 
         {/* Unified Markets Section (zero duplicate buttons) */}

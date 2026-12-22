@@ -11,6 +11,9 @@ let mainWindow = null;
 let splashWindow = null;
 let shuttingDown = false;
 
+const CHROME_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36";
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -102,7 +105,7 @@ function createSplash() {
     transparent: false,
     resizable: false,
     center: true,
-    backgroundColor: "#06080C",
+    backgroundColor: "#0A0D14",
     icon: path.join(__dirname, "assets", "icon.ico"),
     webPreferences: {
       contextIsolation: true,
@@ -145,7 +148,7 @@ async function startEmbeddedServers() {
       API_PORT: String(apiPort),
       DATA_DIR: dataDir,
       API_KEY: sessionApiKey,
-      WEB_ORIGIN: `http://127.0.0.1:${webPort}`,
+      WEB_ORIGIN: `http://localhost:${webPort},http://127.0.0.1:${webPort}`,
     },
   });
   apiChild.stderr?.on("data", (d) => apiLogs.push(d.toString()));
@@ -163,6 +166,7 @@ async function startEmbeddedServers() {
       PORT: String(webPort),
       API_URL: `http://127.0.0.1:${apiPort}`,
       API_KEY: sessionApiKey,
+      NEXT_PUBLIC_CLOUD_MODE: "1",
     },
   });
   webChild.stderr?.on("data", (d) => webLogs.push(d.toString()));
@@ -185,7 +189,20 @@ async function startEmbeddedServers() {
     throw new Error(details);
   }
 
-  return { webUrl: `http://127.0.0.1:${webPort}` };
+  // Use localhost (not 127.0.0.1) so Firebase Auth Authorized Domains matches out of the box
+  return { webUrl: `http://localhost:${webPort}` };
+}
+
+function isOAuthPopupUrl(url) {
+  return (
+    url === "about:blank" ||
+    url.startsWith("http://localhost:") ||
+    url.startsWith("http://127.0.0.1:") ||
+    url.startsWith("https://accounts.google.com/") ||
+    url.startsWith("https://marketgrid-f0254.firebaseapp.com/") ||
+    url.startsWith("https://apis.google.com/") ||
+    url.startsWith("https://accounts.youtube.com/")
+  );
 }
 
 function createMainWindow(webUrl) {
@@ -196,7 +213,7 @@ function createMainWindow(webUrl) {
     minWidth: 1024,
     minHeight: 680,
     title: "Market Grid",
-    backgroundColor: "#06080C",
+    backgroundColor: "#0A0D14",
     icon: path.join(__dirname, "assets", "icon.ico"),
     show: false,
     autoHideMenuBar: true,
@@ -207,12 +224,31 @@ function createMainWindow(webUrl) {
     },
   });
 
+  mainWindow.webContents.setUserAgent(CHROME_UA);
+
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("http://127.0.0.1:") || url.startsWith("http://localhost:")) {
-      return { action: "allow" };
+    if (isOAuthPopupUrl(url)) {
+      return {
+        action: "allow",
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          autoHideMenuBar: true,
+          parent: mainWindow,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+          },
+        },
+      };
     }
     shell.openExternal(url);
     return { action: "deny" };
+  });
+
+  mainWindow.webContents.on("did-create-window", (childWin) => {
+    childWin.webContents.setUserAgent(CHROME_UA);
   });
 
   mainWindow.once("ready-to-show", () => {
@@ -231,6 +267,7 @@ function createMainWindow(webUrl) {
 }
 
 app.whenReady().then(async () => {
+  app.userAgentFallback = CHROME_UA;
   createSplash();
   try {
     const { webUrl } = await startEmbeddedServers();
