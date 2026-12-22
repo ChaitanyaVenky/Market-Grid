@@ -141,7 +141,7 @@ export default function HeatmapWidget() {
   return (
     <div className="flex flex-col h-full">
       {regions.length > 1 && (
-        <div className="flex gap-1 p-1 shrink-0 border-b border-[#161616]">
+        <div className="flex gap-1.5 p-2 shrink-0 border-b border-[var(--border)]">
           {regions.map((m) => (
             <button key={m} className={`term-btn ${market === m ? "active" : ""}`} onClick={() => setMarket(m)}>
               {m === "in" ? "NSE INDIA" : m.toUpperCase()}

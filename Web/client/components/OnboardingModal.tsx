@@ -95,7 +95,7 @@ export default function OnboardingModal() {
           <div className="flex items-center gap-3">
             <span className="dim text-[11px] font-mono">STEP {step} OF 2</span>
             {onboardingDone && (
-              <button className="dim hover:text-white text-xs p-1 cursor-pointer" onClick={() => setOnboardingOpen(false)}>
+              <button className="dim hover:text-[var(--text)] text-xs p-1 cursor-pointer" onClick={() => setOnboardingOpen(false)}>
                 ✕
               </button>
             )}
@@ -125,7 +125,7 @@ export default function OnboardingModal() {
                     >
                       <span
                         className={`w-9 h-9 rounded-lg flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
-                          active ? "bg-[var(--amber)] text-black" : "bg-[var(--panel)] text-[var(--text-dim)]"
+                          active ? "bg-[var(--amber)] text-white" : "bg-[var(--panel)] text-[var(--text-dim)]"
                         }`}
                       >
                         {card.badge}
@@ -256,7 +256,7 @@ export default function OnboardingModal() {
           )}
           <button
             onClick={() => (step === 1 ? setStep(2) : finish())}
-            className="px-5 py-2 rounded-lg bg-[var(--amber)] text-black font-bold text-xs tracking-wide cursor-pointer hover:opacity-90"
+            className="px-5 py-2 rounded-lg bg-[var(--amber)] hover:bg-[var(--amber-hover)] text-white font-semibold text-xs tracking-wide cursor-pointer transition-colors"
           >
             {step === 1 ? "Next: Personalize Feed →" : "Launch My Terminal →"}
           </button>

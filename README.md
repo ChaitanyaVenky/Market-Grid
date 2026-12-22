@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/badge/Launch%20Live%20App-marketgrid--one.vercel.app-2563EB?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
   </a>
   <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v1.0.0-10B981?style=for-the-badge" alt="Release v1.0.0" />
+    <img src="https://img.shields.io/badge/Release-v2.0.0-10B981?style=for-the-badge" alt="Release v2.0.0" />
   </a>
   <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Auth%20%26%20Sync-Firebase%20Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=0F172A" alt="Firebase Auth and Firestore" />
@@ -56,8 +56,8 @@ Prefer a native mobile or standalone desktop experience? Grab the pre-built pack
 | Platform | Package | Highlights |
 | :--- | :--- | :--- |
 | **Web (Live)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Instant access, Light &amp; Dark themes, Google Sign-In + Firestore cloud sync, Edge-cached live APIs |
-| **Android** | `Market-Grid-v1.0.0-android.apk` | Native React Native / Expo app, offline HiDPI candlestick charts, universal watchlist &amp; portfolio CRUD |
-| **Windows (x64)** | `Market-Grid-Setup-1.0.0-win-x64.exe` | Self-contained desktop installer with embedded API, SQLite storage, and Next.js terminal — zero Node.js required |
+| **Android** | `Market-Grid-v2.0.0-android.apk` | Native React Native / Expo app, offline HiDPI candlestick charts, universal watchlist &amp; portfolio CRUD |
+| **Windows (x64)** | `Market-Grid-Setup-2.0.0-win-x64.exe` | Self-contained desktop installer with embedded API, SQLite storage, and Next.js terminal — zero Node.js required |
 
 ---
 
@@ -112,7 +112,7 @@ cd Web && npm install && npm run build
 cd ../Windows && npm install && npm run build
 ```
 
-Outputs `Windows/release/Market-Grid-Setup-1.0.0-win-x64.exe`.
+Outputs `Windows/release/Market-Grid-Setup-2.0.0-win-x64.exe`.
 
 ---
 

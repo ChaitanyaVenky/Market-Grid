@@ -177,7 +177,7 @@ export default function PortfolioWidget() {
           </span>
           <button
             onClick={signIn}
-            className="px-2.5 py-1 rounded-md bg-[var(--amber)] text-[#080B12] font-bold text-[11px] shrink-0 cursor-pointer hover:opacity-90"
+            className="px-3 py-1 rounded-lg bg-[var(--amber)] hover:bg-[var(--amber-hover)] text-white font-semibold text-[11.5px] shrink-0 cursor-pointer transition-colors"
           >
             Sign in with Google
           </button>

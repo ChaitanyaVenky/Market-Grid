@@ -28,7 +28,7 @@ export default function RecapWidget() {
 
   return (
     <div>
-      <div className="px-2 py-1 flex justify-between items-center border-b border-[#161616]">
+      <div className="px-2 py-1 flex justify-between items-center border-b border-[var(--border)]">
         <div className="flex gap-1 items-center">
           <span className="dim text-[10px] uppercase">
             {market === "in" ? "India Market Recap" : "US Market Recap"}
@@ -47,7 +47,7 @@ export default function RecapWidget() {
         <span className="dim text-[9px]">{fmtISTTime(data.updatedAt)}</span>
       </div>
 
-      <div className="px-2 py-2 text-[12px] leading-relaxed border-b border-[#161616]">{data.summary}</div>
+      <div className="px-2 py-2 text-[12px] leading-relaxed border-b border-[var(--border)]">{data.summary}</div>
 
       <table className="data-table">
         <thead>
@@ -88,7 +88,7 @@ export default function RecapWidget() {
           {data.gainers.map((r) => (
             <div
               key={r.symbol}
-              className="flex justify-between cursor-pointer hover:bg-[#161616]"
+              className="flex justify-between cursor-pointer hover:bg-[var(--panel-2)]"
               onClick={() => setActiveSymbol(r.symbol)}
             >
               <span className="truncate mr-1">{formatDisplaySymbol(r.symbol)}</span>
@@ -103,7 +103,7 @@ export default function RecapWidget() {
           {data.losers.map((r) => (
             <div
               key={r.symbol}
-              className="flex justify-between cursor-pointer hover:bg-[#161616]"
+              className="flex justify-between cursor-pointer hover:bg-[var(--panel-2)]"
               onClick={() => setActiveSymbol(r.symbol)}
             >
               <span className="truncate mr-1">{formatDisplaySymbol(r.symbol)}</span>
@@ -115,7 +115,7 @@ export default function RecapWidget() {
         </div>
       </div>
 
-      <div className="px-2 py-1 border-t border-[#161616]">
+      <div className="px-2 py-1 border-t border-[var(--border)]">
         <div className="dim text-[10px] uppercase mb-1">Sector performance</div>
         {data.sectors.map((s) => (
           <div key={s.sector} className="flex justify-between">
@@ -125,7 +125,7 @@ export default function RecapWidget() {
         ))}
       </div>
 
-      <div className="border-t border-[#161616]">
+      <div className="border-t border-[var(--border)]">
         <div className="dim text-[10px] uppercase px-2 pt-1">Headlines</div>
         {data.news.map((n, i) => {
           const body = (
@@ -134,7 +134,7 @@ export default function RecapWidget() {
               <div className="dim text-[10px]">{n.publisher}</div>
             </>
           );
-          const className = "block px-2 py-1 border-b border-[#161616] hover:bg-[#161616]";
+          const className = "block px-2 py-1 border-b border-[var(--border)] hover:bg-[var(--panel-2)]";
           return isSafeHttpUrl(n.link) ? (
             <a key={i} href={n.link} target="_blank" rel="noreferrer" className={className}>
               {body}

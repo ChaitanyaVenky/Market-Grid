@@ -52,8 +52,8 @@ html.light {
   --accent-blue: #0284c7;
   --accent-blue-soft: rgba(2, 132, 199, 0.1);
   --text: #0f172a;
-  --text-secondary: #475569;
-  --text-dim: #64748b;
+  --text-secondary: #334155;
+  --text-dim: #475569;
   --chart-bg: #ffffff;
   --chart-grid: rgba(226, 232, 240, 0.8);
   --glass-bg: rgba(255, 255, 255, 0.95);

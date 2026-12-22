@@ -76,7 +76,7 @@ export default function ScreenerWidget() {
 
   return (
     <div>
-      <div className="flex gap-2 p-1 flex-wrap items-center border-b border-[#161616]">
+      <div className="flex gap-2 p-2 flex-wrap items-center border-b border-[var(--border)]">
         {regions.length > 1 && (
           <div className="flex gap-1">
             {regions.map((m) => (
