@@ -12,12 +12,15 @@ import {
   type User,
 } from "../lib/firebase";
 import { useTerminal } from "../store/terminal";
+import { clearGuestTransactions } from "../lib/cloudPortfolio";
 
 type AuthContextValue = {
   user: User | null;
   loading: boolean;
   syncing: boolean;
   configured: boolean;
+  promptDismissed: boolean;
+  dismissPrompt: () => void;
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   error: string | null;
@@ -28,6 +31,8 @@ const AuthContext = createContext<AuthContextValue>({
   loading: false,
   syncing: false,
   configured: false,
+  promptDismissed: true,
+  dismissPrompt: () => {},
   signIn: async () => {},
   signOut: async () => {},
   error: null,
@@ -42,19 +47,23 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(configured);
   const [syncing, setSyncing] = useState(false);
+  const [promptDismissed, setPromptDismissed] = useState(!configured);
   const [error, setError] = useState<string | null>(null);
   const hydratingFromCloud = useRef(false);
+  const clearedGuestOnLoad = useRef(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Subscribe to Firebase Auth state & load user's Firestore workspace doc
+  // Subscribe to Firebase Auth state on page load
   useEffect(() => {
     if (!configured) {
       setLoading(false);
+      setPromptDismissed(true);
       return;
     }
     const auth = getFirebaseAuth();
     if (!auth) {
       setLoading(false);
+      setPromptDismissed(true);
       return;
     }
 
@@ -63,7 +72,21 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       setLoading(false);
       setError(null);
 
-      if (!nextUser) return;
+      // If not signed in on page load, wipe any temporary guest data so unauthenticated data never persists
+      if (!nextUser) {
+        if (!clearedGuestOnLoad.current) {
+          clearedGuestOnLoad.current = true;
+          clearGuestTransactions();
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("openterminal-india-workspace");
+          }
+          useTerminal.setState({ onboardingDone: true, onboardingOpen: false });
+        }
+        return;
+      }
+
+      // Signed-in user: dismiss login prompt and hydrate their personal saved workspace from Firestore
+      setPromptDismissed(true);
       const db = getFirebaseDb();
       if (!db) return;
 
@@ -101,7 +124,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
             hydratingFromCloud.current = false;
           }, 150);
         } else {
-          // First login: seed cloud profile with current local preferences
+          // First login: seed cloud profile with current workspace preferences
           const st = useTerminal.getState();
           await setDoc(userRef, {
             email: nextUser.email ?? "",
@@ -111,7 +134,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
             enabledMarkets: st.enabledMarkets,
             selectedCrypto: st.selectedCrypto.slice(0, 50),
             activeSymbol: st.activeSymbol,
-            onboardingDone: st.onboardingDone,
+            onboardingDone: true,
             updatedAt: Date.now(),
           });
         }
@@ -125,7 +148,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     return () => unsub();
   }, [configured]);
 
-  // Auto-sync terminal preferences to Firestore when signed in (debounced)
+  // Auto-sync terminal preferences to Firestore whenever a signed-in user makes changes
   useEffect(() => {
     if (!user) return;
     const db = getFirebaseDb();
@@ -178,7 +201,8 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const signIn = async () => {
     setError(null);
     try {
-      await signInWithGoogle();
+      const signedIn = await signInWithGoogle();
+      if (signedIn) setPromptDismissed(true);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Google sign-in failed";
       if (!msg.includes("popup-closed-by-user")) {
@@ -190,10 +214,29 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const signOut = async () => {
     setError(null);
     await signOutUser();
+    clearGuestTransactions();
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("openterminal-india-workspace");
+    }
+    setPromptDismissed(false);
   };
 
+  const dismissPrompt = () => setPromptDismissed(true);
+
   return (
-    <AuthContext.Provider value={{ user, loading, syncing, configured, signIn, signOut, error }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        syncing,
+        configured,
+        promptDismissed,
+        dismissPrompt,
+        signIn,
+        signOut,
+        error,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -9,6 +9,7 @@ import {
   type EnabledMarkets,
 } from "@openterminal/shared";
 import { useTerminal } from "../store/terminal";
+import { useAuth } from "./AuthProvider";
 
 const CARDS: Array<{
   key: keyof EnabledMarkets;
@@ -31,7 +32,8 @@ export default function OnboardingModal() {
   const storeWatchlist = useTerminal((s) => s.watchlist);
   const completeOnboarding = useTerminal((s) => s.completeOnboarding);
 
-  const visible = !onboardingDone || onboardingOpen;
+  const { user, configured, promptDismissed } = useAuth();
+  const visible = (!onboardingDone || onboardingOpen) && (!configured || Boolean(user) || promptDismissed);
 
   const [step, setStep] = useState<1 | 2>(1);
   const [markets, setMarkets] = useState<EnabledMarkets>({ ...storeMarkets });

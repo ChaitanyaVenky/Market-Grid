@@ -147,3 +147,8 @@ export function saveGuestTransactions(txs: CloudTx[]): void {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(txs));
 }
+
+export function clearGuestTransactions(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(GUEST_STORAGE_KEY);
+}

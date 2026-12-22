@@ -6,6 +6,7 @@ import Sidebar from "./Sidebar";
 import Workspace from "./Workspace";
 import CommandPalette from "./CommandPalette";
 import OnboardingModal from "./OnboardingModal";
+import { GuestWarningBar, LoginPromptModal } from "./AuthGate";
 import { useTerminal } from "../store/terminal";
 
 export default function Terminal() {
@@ -46,6 +47,7 @@ export default function Terminal() {
   return (
     <div className="flex flex-col h-screen">
       <TopBar />
+      <GuestWarningBar />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar />
         <main className="flex-1 overflow-auto">
@@ -54,6 +56,7 @@ export default function Terminal() {
       </div>
       <CommandPalette />
       <OnboardingModal />
+      <LoginPromptModal />
     </div>
   );
 }
