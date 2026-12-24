@@ -1,84 +1,114 @@
 <p align="center">
-  <img src="docs/assets/market-grid-logo.png" alt="Market Grid Logo" width="112" height="112" />
+  <img src="docs/assets/market-grid-logo.png" alt="Market Grid Logo" width="108" height="108" />
 </p>
 
 <h1 align="center">Market Grid</h1>
 
 <p align="center">
-  <strong>Modern India-First Financial Market Terminal &amp; Cloud-Synced Portfolio Platform</strong><br/>
-  Live NSE &amp; BSE equities, Nifty 50, Sensex, Bank Nifty, India VIX, US &amp; European equities, and 24&times;7 Crypto — available instantly on the Web, Android, and Windows.
+  <strong>Modern India-First Financial Market Terminal, 10,000-Replay Trade Lab &amp; Cloud-Synced Portfolio Platform</strong><br/>
+  Live NSE &amp; BSE equities, Nifty 50, Sensex, Bank Nifty, India VIX, US &amp; European equities, and 24&times;7 Crypto — free on <strong>Web</strong>, <strong>Windows (.exe)</strong>, and <strong>Android (.apk)</strong>.
 </p>
 
 <p align="center">
   <a href="https://marketgrid-one.vercel.app">
-    <img src="https://img.shields.io/badge/Launch%20Live%20App-marketgrid--one.vercel.app-2563EB?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
+    <img src="https://img.shields.io/badge/Launch%20Live%20Web%20App-marketgrid--one.vercel.app-14B8A6?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
   </a>
-  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v3.0.0-14B8A6?style=for-the-badge" alt="Release v3.0.0" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe">
+    <img src="https://img.shields.io/badge/Download%20Windows-.exe%20v3.1.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows x64" />
   </a>
-  <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
-  <img src="https://img.shields.io/badge/Auth%20%26%20Sync-Firebase%20Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=0F172A" alt="Firebase Auth and Firestore" />
-  <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Android APK" />
-  <img src="https://img.shields.io/badge/Windows-x64%20Installer-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows x64" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk">
+    <img src="https://img.shields.io/badge/Download%20Android-.apk%20v3.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Download Android APK" />
+  </a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Release-v3.1.0-0F766E?style=flat-square" alt="v3.1.0" />
+  <img src="https://img.shields.io/badge/Cost-%240%20%E2%80%A2%20No%20Paid%20API%20Keys-10B981?style=flat-square" alt="Free" />
+  <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=flat-square&logo=nextdotjs" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/Cloud%20Sync-Google%20Sign--In%20%2B%20Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=0F172A" alt="Firebase" />
+  <img src="https://img.shields.io/badge/License-MIT-64748B?style=flat-square" alt="MIT License" />
+</p>
+
+<p align="center">
+  <img src="docs/assets/market-grid-preview.png" alt="Market Grid Focus Chart & 10,000-Replay Time Machine" width="100%" />
 </p>
 
 ---
 
-## Try It Live (Zero Setup Required)
+## Start Using Market Grid in 5 Seconds
 
-Open the live web platform directly in any browser:
+> **Live Web Terminal:** [**https://marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app)
 
-> **Live URL:** [**https://marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app)
-
-- **Sign in with Google** on page load to automatically save and sync your **Watchlist**, **Portfolio Trades**, **Enabled Markets**, and **Workspace Layout** in Cloud Firestore so your data is ready every day across devices.
-- **Guest Mode** is also supported for quick exploration (with a clear red banner reminding you that guest changes are temporary and cleared on page reload).
+- **Sign in with Google** to save and sync your **Watchlist**, **Paper Portfolio**, **Price Alerts**, and **Market Preferences** across your browser, Windows PC, and Android phone every single day.
+- **Guest Mode** works immediately with zero sign-up (temporary changes clear automatically on page reload).
 
 ---
 
-## Why Market Grid?
+## 11 Built-In Pro Trading Tools (Included Free — Zero API Keys)
 
-Most market terminals are either cluttered legacy interfaces or locked behind expensive subscriptions. **Market Grid** delivers an enterprise-grade, clean, fast, and inviting experience built around India's markets first while scaling seamlessly to global equities and crypto:
+Every tool runs natively inside Market Grid across **Web**, **Windows Desktop**, and **Android** — built to help both beginners and active traders make disciplined, data-backed decisions before risking capital:
 
-- **Focus Chart Mode + Multi-Panel Grid Mode (New in v3.0.0)** — Full-bleed chart-first workspace with a slim Right Icon Rail (`Trade Lab`, `Watchlist & Stats`, `Trade Pilot`, `Setup Radar`, `Price Alerts`, `News & Macro`, and a beginner-friendly `Tools Guide`), an expandable Bottom Drawer (`Paper Trading`, `NSE Screener`, `F&O Options`, `Sector Heatmap`, `Daily Recap`), plus 1-click toggle to the classic customizable Multi-Panel Grid.
-- **10,000-Replay Time Machine &amp; Trade Lab** — Deterministic Monte Carlo engine running 10,000 bootstrapped future price paths right in your browser or Android phone (`<40ms`, `$0`, zero paid API keys), paired with ATR Entry/Target/Stop suggestions, budget-based Position Sizer, Risk Guardrails, and 1-click Paper Trade logging.
-- **Trade Pilot Co-Pilot &amp; Setup Radar** — Plain-English chart Q&amp;A (with optional Local GPU Ollama support at `127.0.0.1:11434`), live Breakout/Momentum/Oversold/Pullback scanner, and Firestore cloud-synced Price Alerts.
-- **Enterprise UI with 1-Click Light &amp; Dark Modes** — Crafted with `Plus Jakarta Sans`, `Inter`, and tabular `JetBrains Mono`, Mint-Teal accents, and instant switching between **Crisp Sunlit Light Mode** and **Deep Graphite Dark Mode**.
-- **Interactive Multi-Timeframe Charts** — Candles, **Heikin Ashi**, **Hollow Candles**, Bars, Line, and Area (`1D` to `MAX`) with **SMA 20/50/200**, **EMA 20**, **VWAP**, **Bollinger Bands**, **Auto Support/Resistance (`SR`)**, **Fair Value Gaps (`FVG`)**, **RSI**, **MACD**, and floating Zoom controls.
-- **Google Sign-In &amp; Cloud Firestore Per-User Sync** — Strict owner-isolated Firestore rules (`users/{uid}`) keep every user's watchlist, market preferences, and portfolio holdings private and synced automatically.
-- **Full Portfolio &amp; P&amp;L Tracking** — Log `BUY` / `SELL` transactions, inspect weighted-average cost, live market value, unrealized P&amp;L, and realized P&amp;L, or manage holdings in one click.
-- **Customizable Modular Workspace** — Drag, resize, link/unlink, or add any of **15 specialized widgets** (`Chart`, `Quote & Stats`, `Watchlist`, `NSE Screener`, `Sector Heatmap`, `India News`, `Macro & Indices`, `F&O Options`, `Crypto Desk`, `Portfolio`, `Calendar`, `Daily Recap`, `AI Assist`, and more), plus a fast **`⌘K` Command Palette**.
-- **Edge-Cached Serverless Architecture** — Runs all-in-one on **Vercel** with shared Edge CDN caching (`s-maxage`) on live market endpoints so hundreds of concurrent users get fast responses without tripping upstream feed rate limits.
+| # | Trading Tool | What It Does For You | Web &amp; Windows | Android |
+| :-: | :--- | :--- | :-: | :-: |
+| **1** | **Setup Radar Scanner** | Scans live NSE, BSE, US &amp; EU equities for `BREAKOUT`, `MOMENTUM`, `OVERSOLD`, and `PULLBACK` setups with ranked scores. | ✅ | ✅ |
+| **2** | **Market &amp; Ticker News** | Streams live India &amp; Global financial headlines filtered to the exact stock you are viewing. | ✅ | ✅ |
+| **3** | **Entry Structure &amp; Levels** | Automatically computes 20-bar Support/Resistance (`S1`/`R1`), Opening Range (`ORB`), Trend Bias, and 3-candle **Fair Value Gaps (`FVG`)**. | ✅ | ✅ |
+| **4** | **ATR Exit Planner** | Calculates volatility-adjusted **Stop-Loss** and **2R Take-Profit** levels before you enter a trade. | ✅ | ✅ |
+| **5** | **10,000-Replay Time Machine** | Replays 10,000 possible future price paths from real recent candles in `&lt;40ms` to show exact **Target First %**, **Stop First %**, and **Expected Value**. | ✅ | ✅ |
+| **6** | **Budget Position Sizer** | Enter your capital and max risk % (e.g. `1–2%`); automatically computes exact safe share quantity so one loss never hurts your account. | ✅ | ✅ |
+| **7** | **Risk Guardrail Check (`PASS` / `BLOCK`)** | Audits Stop direction, minimum Risk:Reward ratio, max loss %, and position concentration — clearly flagging `PASS` or `BLOCK` before you act. | ✅ | ✅ |
+| **8** | **Paper Trade Execution** | 1-click **Paper BUY / SELL** with explicit confirmation — nothing logs without your approval, and every trade syncs to your live P&amp;L Portfolio. | ✅ | ✅ |
+| **9** | **Price Alerts** | Set `ABOVE` or `BELOW` price triggers for stops, targets, or breakouts with live trigger indicators, browser notifications, and cloud sync. | ✅ | ✅ |
+| **10** | **Trade Pilot &amp; Earnings Analyst** | Plain-English Chart Briefs, Key Levels, 2R Plans, and Fundamentals/Earnings summaries (plus optional **Local GPU Ollama** support on Desktop/Web). | ✅ | ✅ |
+| **11** | **SEC Form 4 &amp; US Congress Filings** | Tracks public corporate insider trades (SEC Form 4) alongside public US House STOCK Act disclosures. | ✅ | ✅ |
 
 ---
 
-## Downloads (Android &amp; Windows)
+## Daily Trader Workflow
 
-Prefer a native mobile or standalone desktop experience? Grab the pre-built packages from [**GitHub Releases**](https://github.com/ChaitanyaVenky/Market-Grid/releases/latest):
+1. **Discover** — Open **Setup Radar** (Right Rail on Web/Windows, Screener tab on Android) to spot Breakouts, Momentum movers, or Oversold pullbacks.
+2. **Chart** — Inspect the stock in **Focus Chart Mode** with **Candles**, **Heikin Ashi**, or **Hollow Candles**, plus `SMA 20/50/200`, `EMA 20`, `VWAP`, `Bollinger Bands`, `S/R`, `FVG`, `RSI`, and `MACD`.
+3. **Simulate** — Open **Trade Lab** and run the **10,000-Replay Time Machine** to test whether your Target vs Stop has real statistical edge.
+4. **Size &amp; Verify** — Check your safe share count and confirm every **Risk Guardrail** shows `PASS`.
+5. **Practice &amp; Track** — Click **Log Paper Trade** to track live unrealized &amp; realized P&amp;L, and set **Price Alerts** for your stop and target.
 
-| Platform | Package | Highlights |
+---
+
+## Workspace &amp; Design Highlights
+
+- **Focus Chart Mode + Multi-Panel Grid Mode** — Launch directly into a distraction-free, full-bleed chart with a slim Right Icon Rail, slide-out tool drawers, and an expandable Bottom Drawer (`Paper Trading`, `NSE Screener`, `F&amp;O Options`, `Sector Heatmap`, `Insider &amp; Congress`, `Daily Recap`). Switch to the customizable **Multi-Panel Grid** in one click anytime.
+- **1-Click Light &amp; Dark Themes** — Switch effortlessly between **Deep Graphite Dark Mode** and **Crisp Sunlit Light Mode**, complete with theme-synced candlestick charts.
+- **India-First Data Engine** — Native `₹` (`Cr` / `Lakh`) and `IST` formatting, live **Nifty 50**, **Sensex**, **Bank Nifty**, **India VIX**, **USD/INR**, RBI rates, F&amp;O Option Chains, and cross-source data authenticity checks.
+- **Fast `⌘K` Command Palette** — Jump to any NSE, BSE, US, EU, or Crypto ticker from anywhere in the app.
+
+---
+
+## Downloads (`v3.1.0`)
+
+| Platform | Direct Download / Link | What's Included |
 | :--- | :--- | :--- |
-| **Web (Live)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Instant access, Focus Chart + Grid modes, 10k Time Machine, Trade Lab, Setup Radar, Light &amp; Dark themes, Google Sign-In + Firestore sync |
-| **Android** | `Market-Grid-v3.0.0-android.apk` | Native React Native / Expo app with Trade Lab 10k Time Machine, Google Cloud Sign-In &amp; Firestore sync, HiDPI candlestick charts |
-| **Windows (x64)** | `Market-Grid-Setup-3.0.0-win-x64.exe` | Self-contained desktop installer with native Google Sign-In, Focus Chart + 10k Time Machine, Local GPU Ollama support, and embedded API |
+| **Web (Instant)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Zero install, Edge-cached live APIs, Focus + Grid modes, all 11 trading tools, Google Sign-In &amp; Cloud Sync |
+| **Windows (x64)** | [**Market-Grid-Setup-3.1.0-win-x64.exe**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe) | Self-contained desktop installer with native Google Sign-In, embedded API, all 11 trading tools &amp; optional Local GPU Ollama support |
+| **Android (APK)** | [**Market-Grid-v3.1.0-android.apk**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk) | Native Android app with Setup Radar, 10k Time Machine, Risk Checks, 1-click Paper Trade, Price Alerts, Trade Pilot &amp; Google Sync |
+
+Browse all versions on [**GitHub Releases**](https://github.com/ChaitanyaVenky/Market-Grid/releases).
 
 ---
 
-## Architecture Overview
+## Project Structure
 
 ```text
 ├── Web/
 │   ├── client/          # Next.js 15 App Router Web Terminal (Vercel)
-│   │   ├── app/         # Layout, Light/Dark theme, Serverless API bridge (/api/[...path])
-│   │   ├── components/  # TopBar, Sidebar, Bento Workspace, AuthGate, 15 Market Widgets
-│   │   └── lib/         # Firebase Auth, Cloud Firestore portfolio sync, Indicators
-│   ├── server/          # Express Market Data Engine (Yahoo, TradingView NSE, FRED, ECB, CoinGecko, News)
-│   │   └── src/serverless.ts  # Zero-SQLite pure-JS serverless entry for Vercel
-│   ├── shared/          # Shared TypeScript types, INR/IST formatters, market helpers, theme tokens
-│   ├── firebase.json    # Firebase Auth (Google Sign-In) & Firestore config
-│   └── firestore.rules  # Owner-only per-user Firestore Security Rules
-├── Android/             # Standalone React Native (Expo Router) Android app
-├── Windows/             # Standalone Electron desktop wrapper + NSIS x64 installer builder
-└── docs/assets/         # Brand assets
+│   │   ├── app/         # Light/Dark themes, Serverless API bridge (/api/[...path])
+│   │   ├── components/  # FocusWorkspace, TopBar, Grid Workspace & 19 Widgets
+│   │   └── lib/         # Firebase Auth, Firestore Portfolio & Alerts Sync, Indicators
+│   ├── server/          # Express Market Data Engine (NSE/BSE, Yahoo, TradingView, SEC, Congress, FRED, ECB, CoinGecko)
+│   ├── shared/          # Shared TypeScript Quant Engines (10k Time Machine, Trade Planner, Setup Scanner) & Formatters
+│   └── firestore.rules  # Strict owner-only per-user Cloud Firestore Security Rules
+├── Android/             # Standalone React Native (Expo Router) Android App
+├── Windows/             # Standalone Electron Desktop Wrapper + NSIS x64 Installer Builder
+└── docs/assets/         # Brand Logo & Live UI Preview
 ```
 
 ---
@@ -86,38 +116,32 @@ Prefer a native mobile or standalone desktop experience? Grab the pre-built pack
 ## Running Locally from Source
 
 ### 1. Web Terminal &amp; Local API
-
 ```bash
 cd Web
 npm install
 npm run dev
 ```
-
 - **Web UI:** `http://localhost:3000`
 - **API Health:** `http://localhost:4000/api/status`
-- **Unit Tests:** `npm test` (`27` Vitest tests across providers, cache, rate limiting, and integrity checks)
+- **Unit Tests:** `npm test` (`31` Vitest tests covering quant engines, providers, caching, and data integrity)
 
 ### 2. Android App
-
 ```bash
 cd Android
 npm install
 npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease
 ```
 
-Build the release APK with Gradle (`android/gradlew assembleRelease`).
-
 ### 3. Windows Desktop Installer (`.exe`)
-
 ```bash
 cd Web && npm install && npm run build
 cd ../Windows && npm install && npm run build
 ```
-
-Outputs `Windows/release/Market-Grid-Setup-3.0.0-win-x64.exe`.
+Outputs `Windows/release/Market-Grid-Setup-3.1.0-win-x64.exe`.
 
 ---
 
 ## Disclaimer
 
-For personal, educational, and informational use only. Default public market feeds are indicative/delayed and do not constitute SEBI-registered investment advice.
+Market Grid is built strictly for **educational, research, and paper-trading purposes**. It is **not** SEBI-registered investment advice, and simulations (including the 10,000-Replay Time Machine) are statistical models based on historical price action—not predictions or guarantees. Always verify live prices with your regulated broker before placing real trades.

@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import {
   TERMINAL_THEME,
@@ -22,7 +22,7 @@ import {
   type Quote,
 } from "../../src/shared";
 import { FONTS } from "../../src/lib/fonts";
-import { apiGet } from "../../src/lib/api";
+import { apiGet, apiPost } from "../../src/lib/api";
 import { useMobileTerminal } from "../../src/store/terminal";
 import { CandleChart } from "../../src/components/CandleChart";
 import {
@@ -48,14 +48,20 @@ export default function SymbolScreen() {
   const selectedCrypto = useMobileTerminal((s) => s.selectedCrypto);
   const addToWatchlist = useMobileTerminal((s) => s.addToWatchlist);
   const removeFromWatchlist = useMobileTerminal((s) => s.removeFromWatchlist);
+  const priceAlerts = useMobileTerminal((s) => s.priceAlerts);
+  const addPriceAlert = useMobileTerminal((s) => s.addPriceAlert);
+  const removePriceAlert = useMobileTerminal((s) => s.removePriceAlert);
   const inWatchlist = watchlist.includes(symbol) || selectedCrypto.includes(symbol);
+  const qc = useQueryClient();
 
   const [range, setRange] = useState<(typeof RANGES)[number]>("6M");
   const [sma20, setSma20] = useState(true);
   const [ema50, setEma50] = useState(false);
   const [vwapOn, setVwapOn] = useState(false);
-  const [tab, setTab] = useState<"overview" | "tradelab" | "news" | "options">("overview");
+  const [tab, setTab] = useState<"overview" | "tradelab" | "pilot" | "news" | "options">("overview");
   const [direction, setDirection] = useState<"LONG" | "SHORT">("LONG");
+  const [alertCond, setAlertCond] = useState<"ABOVE" | "BELOW">("ABOVE");
+  const [alertPrice, setAlertPrice] = useState("");
 
   const quoteQ = useQuery({
     queryKey: ["quote", symbol],
@@ -80,6 +86,47 @@ export default function SymbolScreen() {
     enabled: tab === "options",
     retry: false,
   });
+
+  const portfoliosQ = useQuery({
+    queryKey: ["portfolios"],
+    queryFn: () => apiGet<Array<{ id: number; name: string }>>("/api/portfolios"),
+    enabled: tab === "tradelab",
+  });
+
+  const congressQ = useQuery({
+    queryKey: ["congress", symbol],
+    queryFn: () =>
+      apiGet<Array<{ transactionDate: string; representative: string; type: string; amount: string; ticker: string }>>(
+        `/api/congress?symbol=${encodeURIComponent(symbol)}`
+      ),
+    enabled: tab === "pilot" && !isIndia,
+    staleTime: 3_600_000,
+  });
+
+  const logPaperTrade = useMutation({
+    mutationFn: async (payload: { side: "BUY" | "SELL"; quantity: number; price: number }) => {
+      const pid = portfoliosQ.data?.[0]?.id ?? 1;
+      return apiPost(`/api/portfolios/${pid}/transactions`, {
+        symbol,
+        side: payload.side,
+        quantity: payload.quantity,
+        price: payload.price,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["positions"] });
+      qc.invalidateQueries({ queryKey: ["transactions"] });
+      Alert.alert("Paper Trade Logged", `Saved to your Market Grid Portfolio.`);
+    },
+    onError: (err) => {
+      Alert.alert("Could Not Log Trade", (err as Error).message);
+    },
+  });
+
+  const symbolAlerts = useMemo(
+    () => priceAlerts.filter((a) => a.symbol === symbol),
+    [priceAlerts, symbol]
+  );
 
   const q = quoteQ.data;
   const ccy = q?.currency ?? (isIndia ? "INR" : "USD");
@@ -184,6 +231,7 @@ export default function SymbolScreen() {
               options={[
                 { key: "overview", label: "Overview" },
                 { key: "tradelab", label: "Trade Lab" },
+                { key: "pilot", label: "Pilot" },
                 { key: "news", label: "News" },
                 { key: "options", label: "F&O" },
               ]}
@@ -284,6 +332,130 @@ export default function SymbolScreen() {
                       </View>
                     ))}
                   </Card>
+
+                  {/* PASS / BLOCK Risk Guardrail Checklist */}
+                  <Card padded={false}>
+                    <View style={[styles.statRow, styles.rowBorder, { alignItems: "center" }]}>
+                      <Text style={styles.simTitle}>Risk Guardrail Check</Text>
+                      <Text
+                        style={[
+                          styles.simBadge,
+                          { color: quantAnalysis.plan.approved ? C.up : C.down },
+                        ]}
+                      >
+                        {quantAnalysis.plan.approved ? "PASS · APPROVED" : "BLOCKED"}
+                      </Text>
+                    </View>
+                    {quantAnalysis.plan.checks.map((ck, i, arr) => (
+                      <View
+                        key={ck.label}
+                        style={[styles.statRow, i < arr.length - 1 && styles.rowBorder, { alignItems: "center" }]}
+                      >
+                        <View style={{ flex: 1, marginRight: 8 }}>
+                          <Text style={styles.statLabel}>{ck.label}</Text>
+                          <Text style={styles.dim}>{ck.detail}</Text>
+                        </View>
+                        <Text style={[styles.simBadge, { color: ck.passed ? C.up : C.down }]}>
+                          {ck.passed ? "PASS" : "BLOCK"}
+                        </Text>
+                      </View>
+                    ))}
+                  </Card>
+
+                  {/* 1-Click Paper Trade with Confirmation */}
+                  <Pressable
+                    style={[
+                      styles.paperBtn,
+                      {
+                        backgroundColor: quantAnalysis.plan.approved ? C.amber : C.panelElevated,
+                        opacity: logPaperTrade.isPending ? 0.6 : 1,
+                      },
+                    ]}
+                    disabled={logPaperTrade.isPending || quantAnalysis.plan.recommendedShares < 1}
+                    onPress={() => {
+                      const side = direction === "LONG" ? "BUY" : "SELL";
+                      const qty = quantAnalysis.plan.recommendedShares;
+                      const px = quantAnalysis.bracket.entry;
+                      Alert.alert(
+                        `Confirm Paper ${side}`,
+                        `Log paper ${side} of ${qty} shares of ${formatDisplaySymbol(symbol)} at ${fmt(px, 2, ccy)}?\n\nStop: ${fmt(quantAnalysis.bracket.stop, 2, ccy)} · Target: ${fmt(quantAnalysis.bracket.target, 2, ccy)}`,
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          {
+                            text: `Log Paper ${side}`,
+                            onPress: () => logPaperTrade.mutate({ side, quantity: qty, price: px }),
+                          },
+                        ]
+                      );
+                    }}
+                  >
+                    <Text style={styles.paperBtnText}>
+                      {logPaperTrade.isPending
+                        ? "Logging Paper Trade…"
+                        : `Log Paper ${direction === "LONG" ? "BUY" : "SELL"} (${quantAnalysis.plan.recommendedShares} sh)`}
+                    </Text>
+                  </Pressable>
+
+                  {/* Price Alerts for this ticker */}
+                  <SectionHeader title="Price Alerts" />
+                  <Card>
+                    <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
+                      <TermButton
+                        label="Above"
+                        active={alertCond === "ABOVE"}
+                        onPress={() => setAlertCond("ABOVE")}
+                      />
+                      <TermButton
+                        label="Below"
+                        active={alertCond === "BELOW"}
+                        onPress={() => setAlertCond("BELOW")}
+                      />
+                      <TextInput
+                        style={styles.alertInput}
+                        value={alertPrice}
+                        onChangeText={setAlertPrice}
+                        placeholder={q?.price ? q.price.toFixed(2) : "Target"}
+                        placeholderTextColor={C.textDim}
+                        keyboardType="numeric"
+                      />
+                      <TermButton
+                        label="Add"
+                        active
+                        onPress={() => {
+                          const p = Number(alertPrice || q?.price || 0);
+                          if (!Number.isFinite(p) || p <= 0) return;
+                          addPriceAlert({ symbol, condition: alertCond, targetPrice: p });
+                          setAlertPrice("");
+                        }}
+                      />
+                    </View>
+                    {symbolAlerts.length === 0 ? (
+                      <Text style={styles.dim}>No active price alerts for {formatDisplaySymbol(symbol)}.</Text>
+                    ) : (
+                      symbolAlerts.map((a) => {
+                        const live = q?.price ?? 0;
+                        const hit =
+                          live > 0 &&
+                          ((a.condition === "ABOVE" && live >= a.targetPrice) ||
+                            (a.condition === "BELOW" && live <= a.targetPrice));
+                        return (
+                          <View key={a.id} style={[styles.statRow, styles.rowBorder, { paddingHorizontal: 0, alignItems: "center" }]}>
+                            <Text style={styles.statVal}>
+                              {a.condition} {fmt(a.targetPrice, 2, ccy)}
+                            </Text>
+                            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                              <Text style={[styles.simBadge, { color: hit ? C.up : C.textDim }]}>
+                                {hit ? "TRIGGERED" : "WATCHING"}
+                              </Text>
+                              <Pressable onPress={() => removePriceAlert(a.id)} hitSlop={8}>
+                                <Ionicons name="trash-outline" size={16} color={C.down} />
+                              </Pressable>
+                            </View>
+                          </View>
+                        );
+                      })
+                    )}
+                  </Card>
                 </View>
               ) : (
                 <Card>
@@ -293,6 +465,65 @@ export default function SymbolScreen() {
                 </Card>
               )}
             </>
+          )}
+
+          {tab === "pilot" && (
+            <View style={{ gap: 12 }}>
+              <SectionHeader title="Trade Pilot & Earnings Analyst" />
+              <Card>
+                <Text style={styles.simTitle}>Plain-English Chart Brief</Text>
+                <Text style={[styles.newsTitle, { marginTop: 6, color: C.textSecondary }]}>
+                  {quantAnalysis
+                    ? `${formatDisplaySymbol(symbol)} shows a ${quantAnalysis.levels.bias} trend bias with 20-bar support at ${fmt(quantAnalysis.levels.support, 2, ccy)} and resistance at ${fmt(quantAnalysis.levels.resistance, 2, ccy)}. ATR(14) is ${fmt(quantAnalysis.levels.atr14, 2, ccy)}. Across 10,000 simulated sessions, a 2R ${direction} setup hits Target first ${quantAnalysis.sim.targetHitPct.toFixed(1)}% of the time vs Stop ${quantAnalysis.sim.stopHitPct.toFixed(1)}%.`
+                    : "Loading candle history to build your plain-English chart brief…"}
+                </Text>
+              </Card>
+
+              {q && (
+                <Card>
+                  <Text style={styles.simTitle}>Earnings & Fundamentals Summary</Text>
+                  <Text style={[styles.newsTitle, { marginTop: 6, color: C.textSecondary }]}>
+                    {`P/E (TTM): ${fmt(q.pe)} · EPS: ${fmt(q.eps, 2, ccy)} · Market Cap: ${fmtBig(q.marketCap, ccy)} · Beta: ${fmt(q.beta)} · 52W Range: ${fmt(q.week52Low, 2, ccy)} – ${fmt(q.week52High, 2, ccy)}.`}
+                  </Text>
+                </Card>
+              )}
+
+              {quantAnalysis && quantAnalysis.levels.fvgZones.length > 0 && (
+                <Card>
+                  <Text style={styles.simTitle}>Detected Fair Value Gaps (FVG)</Text>
+                  {quantAnalysis.levels.fvgZones.map((z, idx) => (
+                    <View key={idx} style={[styles.statRow, { paddingHorizontal: 0, paddingVertical: 6 }]}>
+                      <Text style={[styles.simBadge, { color: z.type === "BULL" ? C.up : C.down }]}>
+                        {z.type} FVG
+                      </Text>
+                      <Text style={styles.statVal}>
+                        {fmt(z.bottom, 2, ccy)} – {fmt(z.top, 2, ccy)}
+                      </Text>
+                    </View>
+                  ))}
+                </Card>
+              )}
+
+              {!isIndia && (
+                <Card>
+                  <Text style={styles.simTitle}>US Congress Filings ({formatDisplaySymbol(symbol)})</Text>
+                  {congressQ.isLoading ? (
+                    <Text style={[styles.dim, { marginTop: 6 }]}>Checking public STOCK Act disclosures…</Text>
+                  ) : (congressQ.data ?? []).length > 0 ? (
+                    (congressQ.data ?? []).slice(0, 6).map((c, i) => (
+                      <View key={i} style={[styles.statRow, styles.rowBorder, { paddingHorizontal: 0 }]}>
+                        <Text style={styles.statLabel} numberOfLines={1}>{c.representative}</Text>
+                        <Text style={styles.statVal}>{c.type} · {c.amount}</Text>
+                      </View>
+                    ))
+                  ) : (
+                    <Text style={[styles.dim, { marginTop: 6 }]}>
+                      No recent US House disclosures found for {formatDisplaySymbol(symbol)}.
+                    </Text>
+                  )}
+                </Card>
+              )}
+            </View>
           )}
 
           {tab === "overview" && q && (
@@ -455,4 +686,23 @@ const styles = StyleSheet.create({
   simBadge: { fontFamily: FONTS.monoBold, fontSize: 11 },
   oddsBar: { flexDirection: "row", height: 10, borderRadius: 6, overflow: "hidden", marginBottom: 8 },
   oddsLegend: { flexDirection: "row", justifyContent: "space-between" },
+  paperBtn: {
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paperBtnText: { fontFamily: FONTS.bold, color: "#FFFFFF", fontSize: 13 },
+  alertInput: {
+    flex: 1,
+    backgroundColor: C.panelElevated,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 10,
+    color: C.text,
+    fontFamily: FONTS.mono,
+    fontSize: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
 });

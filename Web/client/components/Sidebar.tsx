@@ -333,12 +333,12 @@ export default function Sidebar() {
             Apps
           </span>
           <span className="px-1.5 py-0.5 rounded-md bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[9.5px] font-semibold">
-            v3.0
+            v3.1
           </span>
         </div>
         <div className="space-y-1.5">
           <a
-            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-Setup-3.0.0-win-x64.exe"
+            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe"
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] hover:shadow-sm transition-all group"
@@ -367,7 +367,7 @@ export default function Sidebar() {
           </a>
 
           <a
-            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-v3.0.0-android.apk"
+            href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk"
             target="_blank"
             rel="noreferrer"
             className="flex items-center gap-2.5 p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] hover:shadow-sm transition-all group"

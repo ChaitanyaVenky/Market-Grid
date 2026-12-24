@@ -19,6 +19,7 @@ const PROMPTS = [
   "Key support, resistance & FVG",
   "Build a 2R trade plan",
   "Run 10,000-replay Time Machine odds",
+  "Earnings & fundamentals report",
 ] as const;
 
 export default function TradePilotWidget() {
@@ -64,6 +65,14 @@ export default function TradePilotWidget() {
       simulations: 10_000,
     });
     const q = question.toLowerCase();
+
+    if (q.includes("earning") || q.includes("fundamental") || q.includes("analyst") || q.includes("report")) {
+      const pos52 =
+        quote?.price != null && quote?.week52Low != null && quote?.week52High != null && quote.week52High > quote.week52Low
+          ? `${(((quote.price - quote.week52Low) / (quote.week52High - quote.week52Low)) * 100).toFixed(0)}% of 52W range`
+          : "—";
+      return `${displaySym} Fundamentals & Earnings Brief:\n• P/E (TTM): ${quote?.pe != null ? quote.pe.toFixed(2) : "—"} · EPS: ${quote?.eps != null ? fmt(quote.eps, 2, ccy) : "—"}\n• Market Cap: ${quote?.marketCap != null ? fmt(quote.marketCap / (ccy === "INR" ? 1e7 : 1e9), 1) + (ccy === "INR" ? " Cr" : "B") : "—"} · Beta: ${quote?.beta != null ? quote.beta.toFixed(2) : "—"}\n• Dividend Yield: ${quote?.dividendYield != null ? `${(quote.dividendYield * 100).toFixed(2)}%` : "—"}\n• 52-Week Position: ${pos52} (Low ${fmt(quote?.week52Low, 2, ccy)} – High ${fmt(quote?.week52High, 2, ccy)})\n• Recent Trend Bias: ${levels.bias} · Daily Volatility: ${sim.dailyVolatilityPct.toFixed(2)}%`;
+    }
 
     if (q.includes("level") || q.includes("fvg") || q.includes("support")) {
       const fvgText =

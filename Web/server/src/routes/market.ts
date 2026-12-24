@@ -925,3 +925,48 @@ marketRouter.get("/insider/:symbol", async (req, res) => {
     fail(req, res, err);
   }
 });
+
+type CongressTrade = {
+  disclosureDate: string;
+  transactionDate: string;
+  representative: string;
+  party: string;
+  district: string;
+  ticker: string;
+  assetDescription: string;
+  type: string;
+  amount: string;
+};
+
+marketRouter.get("/congress", async (req, res) => {
+  const sym = typeof req.query.symbol === "string" ? req.query.symbol.trim().toUpperCase().replace(/\.(NS|BO)$/, "") : "";
+  try {
+    const all = await cached<CongressTrade[]>("us-congress-trades", 6 * 3_600_000, async () => {
+      const r = await fetch(
+        "https://house-stock-watcher-data.s3-us-west-2.amazonaws.com/data/all_transactions.json",
+        { signal: AbortSignal.timeout(8000) }
+      );
+      if (!r.ok) return [];
+      const raw = (await r.json()) as Array<Record<string, unknown>>;
+      if (!Array.isArray(raw)) return [];
+      return raw
+        .filter((x) => typeof x.ticker === "string" && x.ticker && x.ticker !== "--")
+        .slice(0, 150)
+        .map((x) => ({
+          disclosureDate: String(x.disclosure_date ?? ""),
+          transactionDate: String(x.transaction_date ?? ""),
+          representative: String(x.representative ?? "Member of Congress"),
+          party: String(x.party ?? ""),
+          district: String(x.district ?? ""),
+          ticker: String(x.ticker ?? "").toUpperCase(),
+          assetDescription: String(x.asset_description ?? ""),
+          type: String(x.type ?? ""),
+          amount: String(x.amount ?? ""),
+        }));
+    });
+    const filtered = sym ? all.filter((t) => t.ticker === sym) : all;
+    res.json(filtered.slice(0, 50));
+  } catch {
+    res.json([]);
+  }
+});

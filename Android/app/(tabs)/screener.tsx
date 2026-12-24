@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -10,8 +10,10 @@ import {
   fmtBig,
   formatDisplaySymbol,
   getActiveRegions,
+  scanTradeSetups,
   type MarketRegion,
   type MarketRow,
+  type SetupTag,
 } from "../../src/shared";
 import { FONTS } from "../../src/lib/fonts";
 import { apiGet } from "../../src/lib/api";
@@ -31,6 +33,8 @@ export default function ScreenerScreen() {
   const enabledMarkets = useMobileTerminal((s) => s.enabledMarkets);
   const regions = getActiveRegions(enabledMarkets);
 
+  const [mode, setMode] = useState<"screener" | "radar">("screener");
+  const [setupFilter, setSetupFilter] = useState<"ALL" | SetupTag>("ALL");
   const [market, setMarket] = useState<MarketRegion>(regions[0]);
   const [sector, setSector] = useState("");
   const [changeMin, setChangeMin] = useState("");
@@ -78,6 +82,12 @@ export default function ScreenerScreen() {
   const ccy = market === "in" ? "INR" : market === "eu" ? "EUR" : "USD";
   const activeFilterCount = (changeMin ? 1 : 0) + (mcapMin ? 1 : 0);
 
+  const radarSetups = useMemo(() => {
+    if (mode !== "radar") return [];
+    const all = scanTradeSetups(data);
+    return setupFilter === "ALL" ? all : all.filter((s) => s.tag === setupFilter);
+  }, [mode, data, setupFilter]);
+
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
       <View style={styles.header}>
@@ -112,6 +122,17 @@ export default function ScreenerScreen() {
             />
           </Pressable>
         </View>
+      </View>
+
+      <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+        <SegmentControl
+          options={[
+            { key: "screener", label: "Screener" },
+            { key: "radar", label: "Setup Radar" },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
       </View>
 
       {regions.length > 1 && (
@@ -163,57 +184,120 @@ export default function ScreenerScreen() {
         </View>
       )}
 
-      <View style={styles.sectorBarWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 14, gap: 8, alignItems: "center" }}
-        >
-          <TermButton label="All Sectors" active={sector === ""} onPress={() => setSector("")} />
-          {sectors.slice(0, 14).map((s) => (
-            <TermButton key={s} label={s} active={sector === s} onPress={() => setSector(s)} />
-          ))}
-        </ScrollView>
-      </View>
-
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.symbol}
-        contentContainerStyle={{ padding: 14 }}
-        refreshControl={
-          <RefreshControl
-            refreshing={manualRefreshing}
-            onRefresh={onRefresh}
-            tintColor={C.amber}
-          />
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            style={({ pressed }) => [styles.card, pressed && { opacity: 0.88 }]}
-            onPress={() =>
-              router.push({ pathname: "/symbol/[ticker]", params: { ticker: item.symbol } })
+      {mode === "radar" ? (
+        <>
+          <View style={styles.sectorBarWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 14, gap: 8, alignItems: "center" }}
+            >
+              {(["ALL", "BREAKOUT", "MOMENTUM", "OVERSOLD", "PULLBACK"] as const).map((tag) => (
+                <TermButton
+                  key={tag}
+                  label={tag}
+                  active={setupFilter === tag}
+                  onPress={() => setSetupFilter(tag)}
+                />
+              ))}
+            </ScrollView>
+          </View>
+          <FlatList
+            data={radarSetups}
+            keyExtractor={(item) => item.symbol}
+            contentContainerStyle={{ padding: 14 }}
+            refreshControl={
+              <RefreshControl refreshing={manualRefreshing} onRefresh={onRefresh} tintColor={C.amber} />
             }
-          >
-            <TickerAvatar
-              symbol={item.symbol}
-              accent={(item.changePercent ?? 0) >= 0 ? C.up : C.down}
-            />
-            <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
-              <Text style={styles.sym} numberOfLines={1}>
-                {formatDisplaySymbol(item.symbol)}
+            ListEmptyComponent={
+              <Text style={[styles.sub, { textAlign: "center", marginTop: 24 }]}>
+                No {setupFilter} setups found right now. Try switching to ALL or another market.
               </Text>
-              <Text style={styles.sub} numberOfLines={1}>
-                {item.name} · {item.sector}
-              </Text>
-            </View>
-            <View style={{ alignItems: "flex-end", marginRight: 10 }}>
-              <Text style={styles.price}>{fmt(item.price, 2, item.currency ?? ccy)}</Text>
-              <Text style={styles.sub}>{fmtBig(item.marketCap, item.currency ?? ccy)}</Text>
-            </View>
-            <ChangePill value={item.changePercent} compact />
-          </Pressable>
-        )}
-      />
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                style={({ pressed }) => [styles.card, pressed && { opacity: 0.88 }]}
+                onPress={() =>
+                  router.push({ pathname: "/symbol/[ticker]", params: { ticker: item.symbol } })
+                }
+              >
+                <TickerAvatar symbol={item.symbol} accent={item.changePercent >= 0 ? C.up : C.down} />
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={styles.sym} numberOfLines={1}>
+                      {formatDisplaySymbol(item.symbol)}
+                    </Text>
+                    <View style={styles.tagBadge}>
+                      <Text style={styles.tagText}>{item.tag}</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.sub} numberOfLines={1}>
+                    {item.summary} · Score {item.score}
+                  </Text>
+                </View>
+                <View style={{ alignItems: "flex-end", marginRight: 10 }}>
+                  <Text style={styles.price}>{fmt(item.price, 2, ccy)}</Text>
+                </View>
+                <ChangePill value={item.changePercent} compact />
+              </Pressable>
+            )}
+          />
+        </>
+      ) : (
+        <>
+          <View style={styles.sectorBarWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ paddingHorizontal: 14, gap: 8, alignItems: "center" }}
+            >
+              <TermButton label="All Sectors" active={sector === ""} onPress={() => setSector("")} />
+              {sectors.slice(0, 14).map((s) => (
+                <TermButton key={s} label={s} active={sector === s} onPress={() => setSector(s)} />
+              ))}
+            </ScrollView>
+          </View>
+
+          <FlatList
+            data={data}
+            keyExtractor={(item) => item.symbol}
+            contentContainerStyle={{ padding: 14 }}
+            refreshControl={
+              <RefreshControl
+                refreshing={manualRefreshing}
+                onRefresh={onRefresh}
+                tintColor={C.amber}
+              />
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                style={({ pressed }) => [styles.card, pressed && { opacity: 0.88 }]}
+                onPress={() =>
+                  router.push({ pathname: "/symbol/[ticker]", params: { ticker: item.symbol } })
+                }
+              >
+                <TickerAvatar
+                  symbol={item.symbol}
+                  accent={(item.changePercent ?? 0) >= 0 ? C.up : C.down}
+                />
+                <View style={{ flex: 1, minWidth: 0, marginRight: 8 }}>
+                  <Text style={styles.sym} numberOfLines={1}>
+                    {formatDisplaySymbol(item.symbol)}
+                  </Text>
+                  <Text style={styles.sub} numberOfLines={1}>
+                    {item.name} · {item.sector}
+                  </Text>
+                </View>
+                <View style={{ alignItems: "flex-end", marginRight: 10 }}>
+                  <Text style={styles.price}>{fmt(item.price, 2, item.currency ?? ccy)}</Text>
+                  <Text style={styles.sub}>{fmtBig(item.marketCap, item.currency ?? ccy)}</Text>
+                </View>
+                <ChangePill value={item.changePercent} compact />
+              </Pressable>
+            )}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 }
@@ -273,4 +357,11 @@ const styles = StyleSheet.create({
   sym: { fontFamily: FONTS.semibold, color: C.text, fontSize: 14 },
   price: { fontFamily: FONTS.monoBold, color: C.text, fontSize: 13 },
   sub: { fontFamily: FONTS.regular, color: C.textDim, fontSize: 11, marginTop: 2 },
+  tagBadge: {
+    backgroundColor: C.amberSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  tagText: { fontFamily: FONTS.monoBold, color: C.amber, fontSize: 9 },
 });

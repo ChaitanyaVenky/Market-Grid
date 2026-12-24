@@ -407,16 +407,16 @@ export default function TopBar() {
                   Download Market Grid
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v3.0.0
+                  v3.1.0
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
-                Install the standalone desktop or mobile app with built-in Google Sign-In, Focus Chart &amp; 10k Time Machine.
+                Install the standalone desktop or mobile app with all 11 built-in trading tools, Focus Chart &amp; Cloud Sync.
               </p>
 
               <div className="space-y-2">
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-Setup-3.0.0-win-x64.exe"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -430,7 +430,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Windows Desktop (.exe)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.0.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.1.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -438,7 +438,7 @@ export default function TopBar() {
                 </a>
 
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-v3.0.0-android.apk"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -452,7 +452,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Android App (.apk)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.0.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.1.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />

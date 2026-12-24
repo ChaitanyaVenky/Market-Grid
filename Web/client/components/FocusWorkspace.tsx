@@ -23,6 +23,7 @@ import ScreenerWidget from "./widgets/ScreenerWidget";
 import OptionsWidget from "./widgets/OptionsWidget";
 import HeatmapWidget from "./widgets/HeatmapWidget";
 import CryptoWidget from "./widgets/CryptoWidget";
+import InsiderWidget from "./widgets/InsiderWidget";
 import RecapWidget from "./widgets/RecapWidget";
 import WidgetErrorBoundary from "./WidgetErrorBoundary";
 
@@ -123,6 +124,7 @@ const BOTTOM_TABS: Array<{ id: BottomDrawerTab; label: string; requiresCrypto?: 
   { id: "screener", label: "NSE Screener" },
   { id: "options", label: "F&O Options" },
   { id: "heatmap", label: "Sector Heatmap" },
+  { id: "insider", label: "Insider & Congress" },
   { id: "crypto", label: "Crypto Desk", requiresCrypto: true },
   { id: "recap", label: "Daily Recap" },
 ];
@@ -495,6 +497,9 @@ export default function FocusWorkspace() {
                 <OptionsWidget widget={{ id: "focus-options", type: "options", linked: true }} />
               )}
               {bottomDrawer === "heatmap" && <HeatmapWidget />}
+              {bottomDrawer === "insider" && (
+                <InsiderWidget widget={{ id: "focus-insider", type: "insider", linked: true }} />
+              )}
               {bottomDrawer === "crypto" && <CryptoWidget />}
               {bottomDrawer === "recap" && <RecapWidget />}
             </WidgetErrorBoundary>

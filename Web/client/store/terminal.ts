@@ -34,7 +34,7 @@ export type WidgetType =
 
 export type ViewMode = "focus" | "grid";
 export type RightDrawerTab = "tradelab" | "watchlist" | "pilot" | "radar" | "alerts" | "news" | "guide";
-export type BottomDrawerTab = "portfolio" | "screener" | "options" | "heatmap" | "crypto" | "recap";
+export type BottomDrawerTab = "portfolio" | "screener" | "options" | "heatmap" | "insider" | "crypto" | "recap";
 
 export type WidgetInstance = {
   id: string;

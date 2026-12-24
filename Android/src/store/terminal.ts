@@ -11,11 +11,21 @@ import {
   type EnabledMarkets,
 } from "../shared";
 
+export type MobilePriceAlert = {
+  id: string;
+  symbol: string;
+  condition: "ABOVE" | "BELOW";
+  targetPrice: number;
+  note?: string;
+  createdAt: number;
+};
+
 type MobileTerminalState = {
   hydrated: boolean;
   onboardingDone: boolean;
   activeSymbol: string;
   watchlist: string[];
+  priceAlerts: MobilePriceAlert[];
   enabledMarkets: EnabledMarkets;
   selectedCrypto: string[];
   apiBaseUrl: string;
@@ -24,6 +34,8 @@ type MobileTerminalState = {
   setActiveSymbol: (s: string) => void;
   addToWatchlist: (s: string) => void;
   removeFromWatchlist: (s: string) => void;
+  addPriceAlert: (alert: Omit<MobilePriceAlert, "id" | "createdAt">) => void;
+  removePriceAlert: (id: string) => void;
   toggleMarket: (market: "in" | "us" | "eu" | "crypto", value?: boolean) => void;
   toggleCryptoCoin: (coin: string) => void;
   addCryptoCoin: (coin: string) => void;
@@ -47,6 +59,7 @@ export const useMobileTerminal = create<MobileTerminalState>()(
       onboardingDone: false,
       activeSymbol: DEFAULT_INDIA_SYMBOL,
       watchlist: DEFAULT_INDIA_WATCHLIST,
+      priceAlerts: [],
       enabledMarkets: DEFAULT_ENABLED_MARKETS,
       selectedCrypto: DEFAULT_CRYPTO_COINS,
       apiBaseUrl: DEFAULT_API_URL,
@@ -80,6 +93,17 @@ export const useMobileTerminal = create<MobileTerminalState>()(
             isCryptoSymbol(s) && st.selectedCrypto.length > 1
               ? st.selectedCrypto.filter((x) => x !== s)
               : st.selectedCrypto,
+        })),
+      addPriceAlert: (alert) =>
+        set((st) => ({
+          priceAlerts: [
+            { ...alert, id: `al-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, createdAt: Date.now() },
+            ...st.priceAlerts,
+          ].slice(0, 50),
+        })),
+      removePriceAlert: (id) =>
+        set((st) => ({
+          priceAlerts: st.priceAlerts.filter((a) => a.id !== id),
         })),
       toggleMarket: (market, value) =>
         set((st) => {
@@ -142,6 +166,7 @@ export const useMobileTerminal = create<MobileTerminalState>()(
         onboardingDone: st.onboardingDone,
         activeSymbol: st.activeSymbol,
         watchlist: st.watchlist,
+        priceAlerts: st.priceAlerts,
         enabledMarkets: st.enabledMarkets,
         selectedCrypto: st.selectedCrypto,
         apiBaseUrl: st.apiBaseUrl,
