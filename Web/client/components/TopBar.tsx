@@ -36,6 +36,11 @@ export default function TopBar() {
   const enabledMarkets = useTerminal((s) => s.enabledMarkets);
   const toggleMarket = useTerminal((s) => s.toggleMarket);
   const setOnboardingOpen = useTerminal((s) => s.setOnboardingOpen);
+  const viewMode = useTerminal((s) => s.viewMode);
+  const setViewMode = useTerminal((s) => s.setViewMode);
+  const rightDrawer = useTerminal((s) => s.rightDrawer);
+  const setRightDrawer = useTerminal((s) => s.setRightDrawer);
+  const addWidget = useTerminal((s) => s.addWidget);
   const { user, loading: authLoading, syncing, configured: authConfigured, signIn, signOut, error: authError } = useAuth();
 
   const [marketsMenuOpen, setMarketsMenuOpen] = useState(false);
@@ -173,8 +178,53 @@ export default function TopBar() {
         </button>
       </div>
 
-      {/* Right: Theme Toggle, Markets, Data Audit, Customize & Account */}
+      {/* Right: Focus/Grid Toggle, Trade CTA, Theme, Markets, Data Audit, Download & Account */}
       <div className="flex items-center gap-2 shrink-0">
+        {/* Focus Chart vs Multi-Panel Grid Mode Toggle */}
+        <div
+          className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)]"
+          title="Switch between Focus Chart workspace and Multi-Panel Grid workspace"
+        >
+          <button
+            onClick={() => setViewMode("focus")}
+            className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-all cursor-pointer ${
+              viewMode === "focus"
+                ? "bg-[var(--amber)] text-white shadow-sm"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            Focus
+          </button>
+          <button
+            onClick={() => setViewMode("grid")}
+            className={`px-2.5 py-1 rounded-md text-[11.5px] font-semibold transition-all cursor-pointer ${
+              viewMode === "grid"
+                ? "bg-[var(--amber)] text-white shadow-sm"
+                : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            Grid
+          </button>
+        </div>
+
+        {/* Trade Lab Quick CTA */}
+        <button
+          onClick={() => {
+            if (viewMode === "focus") {
+              setRightDrawer(rightDrawer === "tradelab" ? null : "tradelab");
+            } else {
+              addWidget("tradelab");
+            }
+          }}
+          title="Open Trade Lab & 10,000-Replay Time Machine"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--amber-soft)] border border-[var(--amber)]/35 text-[var(--amber)] hover:bg-[var(--amber)] hover:text-white text-[12px] font-semibold transition-all cursor-pointer"
+        >
+          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Trade Lab</span>
+        </button>
+
         {/* Light / Dark Mode Toggle */}
         <button
           onClick={toggleTheme}
@@ -357,16 +407,16 @@ export default function TopBar() {
                   Download Market Grid
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v2.1.0
+                  v3.0.0
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
-                Install the standalone desktop or mobile app with built-in Google Sign-In &amp; Cloud Sync.
+                Install the standalone desktop or mobile app with built-in Google Sign-In, Focus Chart &amp; 10k Time Machine.
               </p>
 
               <div className="space-y-2">
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-Setup-2.1.0-win-x64.exe"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-Setup-3.0.0-win-x64.exe"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -380,7 +430,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Windows Desktop (.exe)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · 142 MB</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.0.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -388,7 +438,7 @@ export default function TopBar() {
                 </a>
 
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v2.1.0/Market-Grid-v2.1.0-android.apk"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.0.0/Market-Grid-v3.0.0-android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -402,7 +452,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Android App (.apk)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · 70 MB</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.0.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />

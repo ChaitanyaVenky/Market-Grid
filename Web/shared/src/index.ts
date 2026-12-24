@@ -5,3 +5,6 @@ export * from "./symbol.js";
 export * from "./format.js";
 export * from "./indicators.js";
 export * from "./api.js";
+export * from "./timeMachine.js";
+export * from "./tradePlanner.js";
+export * from "./setupScanner.js";

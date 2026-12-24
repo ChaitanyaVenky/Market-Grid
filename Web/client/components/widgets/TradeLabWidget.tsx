@@ -1,0 +1,370 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import {
+  buildTradePlan,
+  formatDisplaySymbol,
+  isIndianSymbol,
+  runTimeMachine,
+  suggestBracket,
+  type TimeMachineResult,
+} from "@openterminal/shared";
+import { apiGet, apiPost, fmt, type Candle } from "../../lib/api";
+import { useTerminal } from "../../store/terminal";
+import { useAuth } from "../AuthProvider";
+import {
+  addUserTransaction,
+  listGuestTransactions,
+  saveGuestTransactions,
+} from "../../lib/cloudPortfolio";
+
+function FanChartSvg({ result }: { result: TimeMachineResult }) {
+  const allPts = [
+    result.entry,
+    result.target,
+    result.stop,
+    ...result.sampledPaths.flatMap((p) => p.points),
+  ];
+  const minP = Math.min(...allPts);
+  const maxP = Math.max(...allPts);
+  const span = Math.max(0.001, maxP - minP);
+  const pad = span * 0.08;
+  const lo = minP - pad;
+  const hi = maxP + pad;
+
+  const W = 340;
+  const H = 136;
+  const xOf = (step: number) => 12 + (step / Math.max(1, result.horizonBars)) * (W - 24);
+  const yOf = (price: number) => H - 10 - ((price - lo) / (hi - lo)) * (H - 20);
+
+  const yTarget = yOf(result.target);
+  const yStop = yOf(result.stop);
+  const yEntry = yOf(result.entry);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-36 rounded-xl bg-[var(--chart-bg)] border border-[var(--border)]">
+      {/* Target line */}
+      <line x1={8} x2={W - 8} y1={yTarget} y2={yTarget} stroke="#10B981" strokeDasharray="3 3" strokeWidth={1.1} opacity={0.85} />
+      {/* Entry line */}
+      <line x1={8} x2={W - 8} y1={yEntry} y2={yEntry} stroke="#94A3B8" strokeDasharray="2 3" strokeWidth={0.9} opacity={0.45} />
+      {/* Stop line */}
+      <line x1={8} x2={W - 8} y1={yStop} y2={yStop} stroke="#EF4444" strokeDasharray="3 3" strokeWidth={1.1} opacity={0.85} />
+
+      {/* Sampled Monte Carlo trajectories */}
+      {result.sampledPaths.map((p, idx) => {
+        const d = p.points
+          .map((pt, step) => `${step === 0 ? "M" : "L"}${xOf(step).toFixed(1)},${yOf(pt).toFixed(1)}`)
+          .join(" ");
+        const color =
+          p.outcome === "target" ? "#10B981" : p.outcome === "stop" ? "#EF4444" : "#64748B";
+        return (
+          <path
+            key={idx}
+            d={d}
+            fill="none"
+            stroke={color}
+            strokeWidth={1.2}
+            opacity={p.outcome === "open" ? 0.32 : 0.68}
+          />
+        );
+      })}
+
+      {/* Entry anchor dot */}
+      <circle cx={xOf(0)} cy={yEntry} r={3.5} fill="#14B8A6" stroke="#FFFFFF" strokeWidth={1.2} />
+    </svg>
+  );
+}
+
+export default function TradeLabWidget() {
+  const activeSymbol = useTerminal((s) => s.activeSymbol);
+  const { user, configured: firebaseConfigured } = useAuth();
+  const isCloudMode = process.env.NEXT_PUBLIC_CLOUD_MODE === "1" || firebaseConfigured;
+  const qc = useQueryClient();
+
+  const isIndia = isIndianSymbol(activeSymbol);
+  const ccy = isIndia ? "INR" : "USD";
+
+  const { data: candles = [], isLoading } = useQuery({
+    queryKey: ["history", activeSymbol, "6M"],
+    queryFn: () => apiGet<Candle[]>(`/api/history/${encodeURIComponent(activeSymbol)}?range=6M`),
+    staleTime: 60_000,
+  });
+
+  const [side, setSide] = useState<"LONG" | "SHORT">("LONG");
+  const [entry, setEntry] = useState<string>("");
+  const [stop, setStop] = useState<string>("");
+  const [target, setTarget] = useState<string>("");
+  const [capital, setCapital] = useState<string>(isIndia ? "100000" : "10000");
+  const [maxRiskPct, setMaxRiskPct] = useState<string>("1");
+  const [horizonBars, setHorizonBars] = useState<number>(20);
+  const [stagedSuccess, setStagedSuccess] = useState<string | null>(null);
+
+  // Auto-populate smart ATR-based bracket whenever symbol, candles, or side change
+  useEffect(() => {
+    if (candles.length === 0) return;
+    const br = suggestBracket(candles, side);
+    setEntry(String(br.entry));
+    setStop(String(br.stop));
+    setTarget(String(br.target));
+    setStagedSuccess(null);
+  }, [activeSymbol, candles.length, side]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const numEntry = Number(entry) || 0;
+  const numStop = Number(stop) || 0;
+  const numTarget = Number(target) || 0;
+  const numCapital = Number(capital) || 0;
+  const numMaxRisk = Number(maxRiskPct) || 1;
+
+  const plan = useMemo(() => {
+    if (numEntry <= 0 || numStop <= 0 || numTarget <= 0) return null;
+    return buildTradePlan({
+      side,
+      entry: numEntry,
+      stop: numStop,
+      target: numTarget,
+      capital: numCapital,
+      maxRiskPct: numMaxRisk,
+    });
+  }, [side, numEntry, numStop, numTarget, numCapital, numMaxRisk]);
+
+  const sim = useMemo(() => {
+    if (candles.length < 5 || numEntry <= 0 || numStop <= 0 || numTarget <= 0) return null;
+    return runTimeMachine({
+      bars: candles,
+      entry: numEntry,
+      target: numTarget,
+      stop: numStop,
+      side,
+      shares: Math.max(1, plan?.recommendedShares ?? 1),
+      horizonBars,
+      simulations: 10_000,
+    });
+  }, [candles, numEntry, numStop, numTarget, side, plan?.recommendedShares, horizonBars]);
+
+  const stagePaperTrade = useMutation({
+    mutationFn: async () => {
+      if (!plan || plan.recommendedShares < 1) throw new Error("Adjust capital/stop so share quantity ≥ 1.");
+      const payload = {
+        symbol: activeSymbol,
+        side: (side === "LONG" ? "BUY" : "SELL") as "BUY" | "SELL",
+        quantity: plan.recommendedShares,
+        price: numEntry,
+        currency: ccy,
+        executed_at: new Date().toISOString(),
+      };
+      if (user) {
+        await addUserTransaction(user.uid, payload);
+        qc.invalidateQueries({ queryKey: ["cloud-txs", user.uid] });
+      } else if (isCloudMode) {
+        const existing = listGuestTransactions();
+        saveGuestTransactions([{ id: `g-${Date.now()}`, ...payload }, ...existing]);
+      } else {
+        const pfs = await apiGet<Array<{ id: number }>>("/api/portfolios");
+        if (pfs[0]) {
+          await apiPost(`/api/portfolios/${pfs[0].id}/transactions`, payload);
+          qc.invalidateQueries({ queryKey: ["positions", pfs[0].id] });
+        }
+      }
+      return payload;
+    },
+    onSuccess: (tx) => {
+      setStagedSuccess(`Paper ${tx.side} logged: ${tx.quantity} × ${formatDisplaySymbol(tx.symbol)} @ ${fmt(tx.price, 2, ccy)}`);
+    },
+  });
+
+  if (isLoading) {
+    return <div className="p-4 text-xs text-[var(--text-dim)]">Loading historical bars for Time Machine…</div>;
+  }
+
+  return (
+    <div className="p-3.5 space-y-3.5 text-[12.5px]">
+      {/* Header & Side Switcher */}
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <div className="font-display font-bold text-[14px] text-[var(--text)]">
+            {formatDisplaySymbol(activeSymbol)} · Trade Lab
+          </div>
+          <div className="text-[11px] text-[var(--text-dim)]">
+            10,000-replay Monte Carlo + Risk &amp; Budget Sizer
+          </div>
+        </div>
+        <div className="inline-flex p-0.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)]">
+          {(["LONG", "SHORT"] as const).map((s) => (
+            <button
+              key={s}
+              onClick={() => setSide(s)}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-all ${
+                side === s
+                  ? s === "LONG"
+                    ? "bg-[var(--up)] text-white"
+                    : "bg-[var(--down)] text-white"
+                  : "text-[var(--text-secondary)]"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Bracket & Budget Inputs */}
+      <div className="grid grid-cols-3 gap-2">
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--text-dim)]">Entry</span>
+          <input className="w-full font-mono text-right" value={entry} onChange={(e) => setEntry(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--up)]">Target</span>
+          <input className="w-full font-mono text-right" value={target} onChange={(e) => setTarget(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--down)]">Stop Loss</span>
+          <input className="w-full font-mono text-right" value={stop} onChange={(e) => setStop(e.target.value)} />
+        </label>
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--text-dim)]">Capital ({ccy})</span>
+          <input className="w-full font-mono text-right" value={capital} onChange={(e) => setCapital(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--text-dim)]">Max Risk %</span>
+          <input className="w-full font-mono text-right" value={maxRiskPct} onChange={(e) => setMaxRiskPct(e.target.value)} />
+        </label>
+        <label className="space-y-1">
+          <span className="text-[10.5px] font-semibold uppercase text-[var(--text-dim)]">Horizon (Bars)</span>
+          <select
+            className="w-full font-mono"
+            value={horizonBars}
+            onChange={(e) => setHorizonBars(Number(e.target.value))}
+          >
+            <option value={10}>10 bars</option>
+            <option value={20}>20 bars</option>
+            <option value={40}>40 bars</option>
+          </select>
+        </label>
+      </div>
+
+      {/* Time Machine 10,000-Replay Visual & Odds */}
+      {sim && (
+        <div className="space-y-2.5 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
+          <div className="flex items-center justify-between">
+            <span className="font-display font-semibold text-[12px] text-[var(--text)]">
+              Time Machine · 10,000 Replays
+            </span>
+            <span className="font-mono text-[11px] text-[var(--amber)] font-semibold">
+              {sim.riskReward.toFixed(2)}R · Vol {sim.dailyVolatilityPct.toFixed(2)}%
+            </span>
+          </div>
+
+          <FanChartSvg result={sim} />
+
+          {/* Probability Bars */}
+          <div className="space-y-1.5 text-[11.5px]">
+            <div className="flex items-center gap-2">
+              <span className="w-24 text-[var(--text-secondary)]">Target first</span>
+              <div className="flex-1 h-2 rounded-full bg-[var(--panel)] overflow-hidden">
+                <div className="h-full bg-[var(--up)] rounded-full" style={{ width: `${Math.min(100, sim.targetHitPct)}%` }} />
+              </div>
+              <span className="w-12 text-right font-mono font-semibold up">{sim.targetHitPct.toFixed(1)}%</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-24 text-[var(--text-secondary)]">Stop first</span>
+              <div className="flex-1 h-2 rounded-full bg-[var(--panel)] overflow-hidden">
+                <div className="h-full bg-[var(--down)] rounded-full" style={{ width: `${Math.min(100, sim.stopHitPct)}%` }} />
+              </div>
+              <span className="w-12 text-right font-mono font-semibold down">{sim.stopHitPct.toFixed(1)}%</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-24 text-[var(--text-secondary)]">Open at close</span>
+              <div className="flex-1 h-2 rounded-full bg-[var(--panel)] overflow-hidden">
+                <div className="h-full bg-[var(--text-dim)] rounded-full" style={{ width: `${Math.min(100, sim.openAtClosePct)}%` }} />
+              </div>
+              <span className="w-12 text-right font-mono text-[var(--text-secondary)]">{sim.openAtClosePct.toFixed(1)}%</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]">
+            <div>
+              <div className="text-[10.5px] text-[var(--text-dim)]">Expected Value (EV)</div>
+              <div className={`font-mono font-bold text-[13.5px] ${sim.expectedValueTotal >= 0 ? "up" : "down"}`}>
+                {sim.expectedValueTotal >= 0 ? "+" : ""}
+                {fmt(sim.expectedValueTotal, 2, ccy)}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[10.5px] text-[var(--text-dim)]">Est. Win Rate</div>
+              <div className="font-mono font-bold text-[13.5px] text-[var(--text)]">
+                {sim.winRatePct.toFixed(1)}%
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Position Sizer & Risk Guardrails */}
+      {plan && (
+        <div className="p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-display font-semibold text-[12px] text-[var(--text)]">
+              Position Size &amp; Risk Check
+            </span>
+            <span className={plan.approved ? "pill-up text-[10.5px]" : "pill-down text-[10.5px]"}>
+              {plan.approved ? "Risk Approved" : "Review Risk"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 text-center p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)]">
+            <div>
+              <div className="text-[10px] text-[var(--text-dim)]">Qty</div>
+              <div className="font-mono font-bold text-[13.5px] text-[var(--amber)]">{plan.recommendedShares}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-[var(--text-dim)]">Max Loss</div>
+              <div className="font-mono font-bold text-[13px] down">{fmt(plan.maxLossAmount, 0, ccy)}</div>
+            </div>
+            <div>
+              <div className="text-[10px] text-[var(--text-dim)]">Target Gain</div>
+              <div className="font-mono font-bold text-[13px] up">+{fmt(plan.potentialProfit, 0, ccy)}</div>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            {plan.checks.map((c) => (
+              <div key={c.label} className="flex items-center justify-between text-[11.5px]">
+                <span className="flex items-center gap-1.5 text-[var(--text-secondary)]">
+                  <span className={c.passed ? "up font-bold" : "down font-bold"}>{c.passed ? "✓" : "✕"}</span>
+                  {c.label}
+                </span>
+                <span className="font-mono text-[11px] text-[var(--text)]">{c.detail}</span>
+              </div>
+            ))}
+          </div>
+
+          {stagedSuccess && (
+            <div className="p-2 rounded-lg bg-[var(--up-soft)] text-[var(--up)] text-[11.5px] font-semibold">
+              {stagedSuccess}
+            </div>
+          )}
+          {stagePaperTrade.error && (
+            <div className="p-2 rounded-lg bg-[var(--down-soft)] text-[var(--down)] text-[11.5px]">
+              {(stagePaperTrade.error as Error).message}
+            </div>
+          )}
+
+          <button
+            onClick={() => stagePaperTrade.mutate()}
+            disabled={stagePaperTrade.isPending || plan.recommendedShares < 1}
+            className="w-full py-2 px-3 rounded-xl bg-[var(--amber)] hover:bg-[var(--amber-hover)] text-white font-semibold text-[12.5px] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {stagePaperTrade.isPending
+              ? "Logging Paper Trade…"
+              : `Log Paper ${side === "LONG" ? "BUY" : "SELL"} (${plan.recommendedShares} sh)`}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

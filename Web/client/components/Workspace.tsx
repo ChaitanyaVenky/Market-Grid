@@ -21,6 +21,10 @@ import CalendarWidget from "./widgets/CalendarWidget";
 import InsiderWidget from "./widgets/InsiderWidget";
 import TvWidget from "./widgets/TvWidget";
 import RecapWidget from "./widgets/RecapWidget";
+import TradeLabWidget from "./widgets/TradeLabWidget";
+import TradePilotWidget from "./widgets/TradePilotWidget";
+import AlertsWidget from "./widgets/AlertsWidget";
+import SetupRadarWidget from "./widgets/SetupRadarWidget";
 import WidgetErrorBoundary from "./WidgetErrorBoundary";
 
 const Grid = WidthProvider(GridLayout);
@@ -42,6 +46,10 @@ function WidgetBody({ widget }: { widget: WidgetInstance }) {
     case "insider": return <InsiderWidget widget={widget} />;
     case "tv": return <TvWidget />;
     case "recap": return <RecapWidget />;
+    case "tradelab": return <TradeLabWidget />;
+    case "pilot": return <TradePilotWidget />;
+    case "alerts": return <AlertsWidget />;
+    case "radar": return <SetupRadarWidget />;
   }
 }
 
@@ -108,6 +116,10 @@ const TITLES: Record<string, string> = {
   insider: "US Insider Trades",
   tv: "Live TV",
   recap: "Daily Recap",
+  tradelab: "Trade Lab · 10k Time Machine",
+  pilot: "Trade Pilot Co-Pilot",
+  alerts: "Price Alerts",
+  radar: "Setup Radar Scanner",
 };
 
 const MOBILE_TABS: Array<{ id: WidgetType; label: string }> = [
@@ -136,7 +148,7 @@ export default function Workspace() {
     return () => window.removeEventListener("resize", check);
   }, []);
 
-  const symbolAware = new Set(["quote", "chart", "news", "options", "insider"]);
+  const symbolAware = new Set(["quote", "chart", "news", "options", "insider", "tradelab", "pilot", "alerts"]);
 
   // Responsive mobile-web experience matching the Android app's 5-tab layout
   if (isMobile) {

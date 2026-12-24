@@ -13,6 +13,7 @@ import {
 } from "../lib/firebase";
 import { useTerminal } from "../store/terminal";
 import { clearGuestTransactions } from "../lib/cloudPortfolio";
+import { clearGuestAlerts } from "../lib/cloudAlerts";
 
 type AuthContextValue = {
   user: User | null;
@@ -77,6 +78,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         if (!clearedGuestOnLoad.current) {
           clearedGuestOnLoad.current = true;
           clearGuestTransactions();
+          clearGuestAlerts();
           if (typeof window !== "undefined") {
             window.localStorage.removeItem("openterminal-india-workspace");
           }
@@ -215,6 +217,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     setError(null);
     await signOutUser();
     clearGuestTransactions();
+    clearGuestAlerts();
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("openterminal-india-workspace");
     }

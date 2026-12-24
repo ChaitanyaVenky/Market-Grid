@@ -26,7 +26,15 @@ export type WidgetType =
   | "calendar"
   | "insider"
   | "tv"
-  | "recap";
+  | "recap"
+  | "tradelab"
+  | "pilot"
+  | "alerts"
+  | "radar";
+
+export type ViewMode = "focus" | "grid";
+export type RightDrawerTab = "tradelab" | "watchlist" | "pilot" | "radar" | "alerts" | "news" | "guide";
+export type BottomDrawerTab = "portfolio" | "screener" | "options" | "heatmap" | "crypto" | "recap";
 
 export type WidgetInstance = {
   id: string;
@@ -40,6 +48,9 @@ export type LayoutItem = { i: string; x: number; y: number; w: number; h: number
 type TerminalState = {
   onboardingDone: boolean;
   onboardingOpen: boolean;
+  viewMode: ViewMode;
+  rightDrawer: RightDrawerTab | null;
+  bottomDrawer: BottomDrawerTab | null;
   activeSymbol: string;
   enabledMarkets: EnabledMarkets;
   selectedCrypto: string[];
@@ -47,6 +58,9 @@ type TerminalState = {
   layout: LayoutItem[];
   watchlist: string[];
   commandOpen: boolean;
+  setViewMode: (mode: ViewMode) => void;
+  setRightDrawer: (tab: RightDrawerTab | null) => void;
+  setBottomDrawer: (tab: BottomDrawerTab | null) => void;
   setActiveSymbol: (s: string) => void;
   setCommandOpen: (open: boolean) => void;
   setOnboardingOpen: (open: boolean) => void;
@@ -100,6 +114,10 @@ const SIZE_BY_TYPE: Record<WidgetType, { w: number; h: number }> = {
   insider: { w: 7, h: 9 },
   tv: { w: 6, h: 11 },
   recap: { w: 5, h: 12 },
+  tradelab: { w: 5, h: 12 },
+  pilot: { w: 5, h: 11 },
+  alerts: { w: 4, h: 8 },
+  radar: { w: 5, h: 9 },
 };
 
 export const useTerminal = create<TerminalState>()(
@@ -107,6 +125,9 @@ export const useTerminal = create<TerminalState>()(
     (set) => ({
       onboardingDone: false,
       onboardingOpen: false,
+      viewMode: "focus",
+      rightDrawer: "tradelab",
+      bottomDrawer: null,
       activeSymbol: DEFAULT_INDIA_SYMBOL,
       enabledMarkets: DEFAULT_ENABLED_MARKETS,
       selectedCrypto: DEFAULT_CRYPTO_COINS,
@@ -114,6 +135,9 @@ export const useTerminal = create<TerminalState>()(
       layout: DEFAULT_LAYOUT,
       watchlist: DEFAULT_INDIA_WATCHLIST,
       commandOpen: false,
+      setViewMode: (viewMode) => set({ viewMode }),
+      setRightDrawer: (rightDrawer) => set({ rightDrawer }),
+      setBottomDrawer: (bottomDrawer) => set({ bottomDrawer }),
       setActiveSymbol: (s) => {
         const sym = normalizeSymbol(s);
         if (sym) set({ activeSymbol: sym });
@@ -224,9 +248,18 @@ export const useTerminal = create<TerminalState>()(
     }),
     {
       name: "openterminal-india-workspace",
-      version: 3,
+      version: 4,
+      migrate: (persisted: unknown) => {
+        if (!persisted || typeof persisted !== "object") return {};
+        const p = persisted as Record<string, unknown>;
+        return {
+          ...p,
+          viewMode: p.viewMode === "grid" ? "grid" : "focus",
+        };
+      },
       partialize: (st) => ({
         onboardingDone: st.onboardingDone,
+        viewMode: st.viewMode,
         activeSymbol: st.activeSymbol,
         enabledMarkets: st.enabledMarkets,
         selectedCrypto: st.selectedCrypto,

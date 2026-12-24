@@ -32,6 +32,18 @@ rules_version = '2';
 //   - executed_at: string (required, 1..64 chars)
 //   - createdAt: number | timestamp (optional, immutable once set)
 //
+// Subcollection: users/{userId}/alerts
+// Document ID: {alertId}
+// Fields (strictly allowlisted):
+//   - symbol: string (required, 1..24 chars)
+//   - condition: string (required, enum: 'ABOVE' | 'BELOW')
+//   - targetPrice: number (required, > 0)
+//   - currency: string (optional, <= 8 chars)
+//   - note: string (optional, <= 160 chars)
+//   - active: bool (required)
+//   - triggeredAt: number | timestamp | null (optional)
+//   - createdAt: number | timestamp (optional, immutable once set)
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -170,6 +182,33 @@ service cloud.firestore {
         (!('createdAt' in data) || isTimestampOrNumber(data.createdAt));
     }
 
+    function isValidAlert(data) {
+      return hasOnlyAllowedFields([
+          'symbol',
+          'condition',
+          'targetPrice',
+          'currency',
+          'note',
+          'active',
+          'triggeredAt',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'symbol',
+          'condition',
+          'targetPrice',
+          'active'
+        ]) &&
+        data.symbol is string && data.symbol.size() >= 1 && data.symbol.size() <= 24 &&
+        data.condition is string && data.condition in ['ABOVE', 'BELOW'] &&
+        data.targetPrice is number && data.targetPrice > 0 &&
+        data.active is bool &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 8)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 160)) &&
+        (!('triggeredAt' in data) || data.triggeredAt == null || isTimestampOrNumber(data.triggeredAt)) &&
+        (!('createdAt' in data) || isTimestampOrNumber(data.createdAt));
+    }
+
     // Ensure createdAt cannot be altered or removed once written
     function createdAtUnchanged() {
       return !('createdAt' in resource.data) ||
@@ -191,6 +230,13 @@ service cloud.firestore {
         allow read: if isOwner(userId);
         allow create: if isOwner(userId) && isValidTransaction(request.resource.data);
         allow update: if isOwner(userId) && isValidTransaction(request.resource.data) && createdAtUnchanged();
+        allow delete: if isOwner(userId);
+      }
+
+      match /alerts/{alertId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidAlert(request.resource.data);
+        allow update: if isOwner(userId) && isValidAlert(request.resource.data) && createdAtUnchanged();
         allow delete: if isOwner(userId);
       }
     }

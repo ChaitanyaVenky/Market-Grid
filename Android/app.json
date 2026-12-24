@@ -2,7 +2,7 @@
   "expo": {
     "name": "Market Grid",
     "slug": "market-grid",
-    "version": "2.1.0",
+    "version": "3.0.0",
     "orientation": "portrait",
     "scheme": "marketgrid",
     "icon": "./assets/icon.png",

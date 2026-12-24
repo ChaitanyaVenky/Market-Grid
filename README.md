@@ -14,7 +14,7 @@
     <img src="https://img.shields.io/badge/Launch%20Live%20App-marketgrid--one.vercel.app-2563EB?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
   </a>
   <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v2.1.0-14B8A6?style=for-the-badge" alt="Release v2.1.0" />
+    <img src="https://img.shields.io/badge/Release-v3.0.0-14B8A6?style=for-the-badge" alt="Release v3.0.0" />
   </a>
   <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Auth%20%26%20Sync-Firebase%20Firestore-FFCA28?style=for-the-badge&logo=firebase&logoColor=0F172A" alt="Firebase Auth and Firestore" />
@@ -39,9 +39,11 @@ Open the live web platform directly in any browser:
 
 Most market terminals are either cluttered legacy interfaces or locked behind expensive subscriptions. **Market Grid** delivers an enterprise-grade, clean, fast, and inviting experience built around India's markets first while scaling seamlessly to global equities and crypto:
 
-- **Enterprise UI with 1-Click Light & Dark Modes** — Redesigned for effortless readability with `Plus Jakarta Sans`, `Inter`, and tabular `JetBrains Mono`, airy `16px` bento cards, and instant switching between **Crisp Sunlit Light Mode** and **Deep Graphite Dark Mode** (including theme-aware candlestick charts).
-- **India-First Market Desk** — Live NSE &amp; BSE quotes, **Nifty 50**, **BSE Sensex**, **Bank Nifty**, **Nifty IT**, **India VIX**, **USD/INR**, RBI policy rates, CPI inflation, and live Indian market headlines with native INR (`₹`, `Cr` / `Lakh`) and IST formatting.
-- **Interactive Multi-Timeframe Charts** — Candlestick, bar, line, and area charts (`1D` to `MAX`) with technical overlays (**SMA 20/50/200**, **EMA 20**, **VWAP**, **Bollinger Bands**, **RSI**, **MACD**) and a floating OHLCV crosshair legend.
+- **Focus Chart Mode + Multi-Panel Grid Mode (New in v3.0.0)** — Full-bleed chart-first workspace with a slim Right Icon Rail (`Trade Lab`, `Watchlist & Stats`, `Trade Pilot`, `Setup Radar`, `Price Alerts`, `News & Macro`, and a beginner-friendly `Tools Guide`), an expandable Bottom Drawer (`Paper Trading`, `NSE Screener`, `F&O Options`, `Sector Heatmap`, `Daily Recap`), plus 1-click toggle to the classic customizable Multi-Panel Grid.
+- **10,000-Replay Time Machine &amp; Trade Lab** — Deterministic Monte Carlo engine running 10,000 bootstrapped future price paths right in your browser or Android phone (`<40ms`, `$0`, zero paid API keys), paired with ATR Entry/Target/Stop suggestions, budget-based Position Sizer, Risk Guardrails, and 1-click Paper Trade logging.
+- **Trade Pilot Co-Pilot &amp; Setup Radar** — Plain-English chart Q&amp;A (with optional Local GPU Ollama support at `127.0.0.1:11434`), live Breakout/Momentum/Oversold/Pullback scanner, and Firestore cloud-synced Price Alerts.
+- **Enterprise UI with 1-Click Light &amp; Dark Modes** — Crafted with `Plus Jakarta Sans`, `Inter`, and tabular `JetBrains Mono`, Mint-Teal accents, and instant switching between **Crisp Sunlit Light Mode** and **Deep Graphite Dark Mode**.
+- **Interactive Multi-Timeframe Charts** — Candles, **Heikin Ashi**, **Hollow Candles**, Bars, Line, and Area (`1D` to `MAX`) with **SMA 20/50/200**, **EMA 20**, **VWAP**, **Bollinger Bands**, **Auto Support/Resistance (`SR`)**, **Fair Value Gaps (`FVG`)**, **RSI**, **MACD**, and floating Zoom controls.
 - **Google Sign-In &amp; Cloud Firestore Per-User Sync** — Strict owner-isolated Firestore rules (`users/{uid}`) keep every user's watchlist, market preferences, and portfolio holdings private and synced automatically.
 - **Full Portfolio &amp; P&amp;L Tracking** — Log `BUY` / `SELL` transactions, inspect weighted-average cost, live market value, unrealized P&amp;L, and realized P&amp;L, or manage holdings in one click.
 - **Customizable Modular Workspace** — Drag, resize, link/unlink, or add any of **15 specialized widgets** (`Chart`, `Quote & Stats`, `Watchlist`, `NSE Screener`, `Sector Heatmap`, `India News`, `Macro & Indices`, `F&O Options`, `Crypto Desk`, `Portfolio`, `Calendar`, `Daily Recap`, `AI Assist`, and more), plus a fast **`⌘K` Command Palette**.
@@ -55,9 +57,9 @@ Prefer a native mobile or standalone desktop experience? Grab the pre-built pack
 
 | Platform | Package | Highlights |
 | :--- | :--- | :--- |
-| **Web (Live)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Instant access, Light &amp; Dark themes, Google Sign-In + Firestore cloud sync, Edge-cached live APIs |
-| **Android** | `Market-Grid-v2.1.0-android.apk` | Native React Native / Expo app, Google Cloud Sign-In &amp; Firestore watchlist sync, offline HiDPI candlestick charts |
-| **Windows (x64)** | `Market-Grid-Setup-2.1.0-win-x64.exe` | Self-contained desktop installer with native Google Sign-In, embedded API, SQLite storage, and Next.js terminal — zero Node.js required |
+| **Web (Live)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Instant access, Focus Chart + Grid modes, 10k Time Machine, Trade Lab, Setup Radar, Light &amp; Dark themes, Google Sign-In + Firestore sync |
+| **Android** | `Market-Grid-v3.0.0-android.apk` | Native React Native / Expo app with Trade Lab 10k Time Machine, Google Cloud Sign-In &amp; Firestore sync, HiDPI candlestick charts |
+| **Windows (x64)** | `Market-Grid-Setup-3.0.0-win-x64.exe` | Self-contained desktop installer with native Google Sign-In, Focus Chart + 10k Time Machine, Local GPU Ollama support, and embedded API |
 
 ---
 
@@ -112,7 +114,7 @@ cd Web && npm install && npm run build
 cd ../Windows && npm install && npm run build
 ```
 
-Outputs `Windows/release/Market-Grid-Setup-2.1.0-win-x64.exe`.
+Outputs `Windows/release/Market-Grid-Setup-3.0.0-win-x64.exe`.
 
 ---
 

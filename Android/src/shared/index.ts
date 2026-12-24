@@ -5,3 +5,6 @@ export * from "./symbol";
 export * from "./format";
 export * from "./indicators";
 export * from "./api";
+export * from "./timeMachine";
+export * from "./tradePlanner";
+export * from "./setupScanner";

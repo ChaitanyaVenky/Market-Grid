@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import TopBar from "./TopBar";
 import Sidebar from "./Sidebar";
 import Workspace from "./Workspace";
+import FocusWorkspace from "./FocusWorkspace";
 import CommandPalette from "./CommandPalette";
 import OnboardingModal from "./OnboardingModal";
 import { GuestWarningBar, LoginPromptModal } from "./AuthGate";
@@ -13,6 +14,7 @@ export default function Terminal() {
   const setCommandOpen = useTerminal((s) => s.setCommandOpen);
   const addWidget = useTerminal((s) => s.addWidget);
   const enabledMarkets = useTerminal((s) => s.enabledMarkets);
+  const viewMode = useTerminal((s) => s.viewMode);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -49,10 +51,18 @@ export default function Terminal() {
       <TopBar />
       <GuestWarningBar />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 overflow-auto">
-          <Workspace />
-        </main>
+        {viewMode === "focus" ? (
+          <main className="flex-1 overflow-hidden">
+            <FocusWorkspace />
+          </main>
+        ) : (
+          <>
+            <Sidebar />
+            <main className="flex-1 overflow-auto">
+              <Workspace />
+            </main>
+          </>
+        )}
       </div>
       <CommandPalette />
       <OnboardingModal />

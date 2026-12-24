@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -6,12 +6,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import {
   TERMINAL_THEME,
+  analyzeKeyLevels,
+  buildTradePlan,
   currencyPrefix,
   fmt,
   fmtBig,
   fmtISTTime,
   formatDisplaySymbol,
   isIndianSymbol,
+  runTimeMachine,
+  suggestBracket,
   type Candle,
   type NewsItem,
   type OptionChainData,
@@ -50,7 +54,8 @@ export default function SymbolScreen() {
   const [sma20, setSma20] = useState(true);
   const [ema50, setEma50] = useState(false);
   const [vwapOn, setVwapOn] = useState(false);
-  const [tab, setTab] = useState<"overview" | "news" | "options">("overview");
+  const [tab, setTab] = useState<"overview" | "tradelab" | "news" | "options">("overview");
+  const [direction, setDirection] = useState<"LONG" | "SHORT">("LONG");
 
   const quoteQ = useQuery({
     queryKey: ["quote", symbol],
@@ -78,6 +83,31 @@ export default function SymbolScreen() {
 
   const q = quoteQ.data;
   const ccy = q?.currency ?? (isIndia ? "INR" : "USD");
+
+  const quantAnalysis = useMemo(() => {
+    const candles = histQ.data;
+    if (!candles || candles.length < 15) return null;
+    const levels = analyzeKeyLevels(candles);
+    const bracket = suggestBracket(candles, direction);
+    const plan = buildTradePlan({
+      side: direction,
+      entry: bracket.entry,
+      stop: bracket.stop,
+      target: bracket.target,
+      capital: isIndia ? 100000 : 10000,
+      maxRiskPct: 2,
+    });
+    const sim = runTimeMachine({
+      bars: candles,
+      entry: bracket.entry,
+      stop: bracket.stop,
+      target: bracket.target,
+      side: direction,
+      horizonBars: 20,
+      simulations: 10000,
+    });
+    return { levels, bracket, plan, sim };
+  }, [histQ.data, direction, isIndia]);
 
   return (
     <SafeAreaView style={styles.root} edges={["top"]}>
@@ -153,13 +183,117 @@ export default function SymbolScreen() {
             <SegmentControl
               options={[
                 { key: "overview", label: "Overview" },
+                { key: "tradelab", label: "Trade Lab" },
                 { key: "news", label: "News" },
-                { key: "options", label: "F&O / Options" },
+                { key: "options", label: "F&O" },
               ]}
               value={tab}
               onChange={setTab}
             />
           </View>
+
+          {tab === "tradelab" && (
+            <>
+              <SectionHeader title="Trade Lab · 10,000-Replay Time Machine" />
+              <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
+                <TermButton
+                  label="Long (Buy)"
+                  active={direction === "LONG"}
+                  onPress={() => setDirection("LONG")}
+                />
+                <TermButton
+                  label="Short (Sell)"
+                  active={direction === "SHORT"}
+                  onPress={() => setDirection("SHORT")}
+                />
+              </View>
+              {quantAnalysis ? (
+                <View style={{ gap: 12 }}>
+                  <Card>
+                    <View style={styles.simHeader}>
+                      <Text style={styles.simTitle}>10,000-Path Outcome Odds (20 Bars)</Text>
+                      <Text
+                        style={[
+                          styles.simBadge,
+                          {
+                            color:
+                              quantAnalysis.levels.bias === "BULLISH"
+                                ? C.up
+                                : quantAnalysis.levels.bias === "BEARISH"
+                                ? C.down
+                                : C.amber,
+                          },
+                        ]}
+                      >
+                        {quantAnalysis.levels.bias}
+                      </Text>
+                    </View>
+                    <View style={styles.oddsBar}>
+                      <View
+                        style={{
+                          flex: Math.max(quantAnalysis.sim.targetHitPct, 1),
+                          backgroundColor: C.up,
+                        }}
+                      />
+                      <View
+                        style={{
+                          flex: Math.max(quantAnalysis.sim.openAtClosePct, 1),
+                          backgroundColor: C.border,
+                        }}
+                      />
+                      <View
+                        style={{
+                          flex: Math.max(quantAnalysis.sim.stopHitPct, 1),
+                          backgroundColor: C.down,
+                        }}
+                      />
+                    </View>
+                    <View style={styles.oddsLegend}>
+                      <Text style={[styles.statVal, { color: C.up }]}>
+                        Target {quantAnalysis.sim.targetHitPct.toFixed(1)}%
+                      </Text>
+                      <Text style={styles.dim}>
+                        Open {quantAnalysis.sim.openAtClosePct.toFixed(1)}%
+                      </Text>
+                      <Text style={[styles.statVal, { color: C.down }]}>
+                        Stop {quantAnalysis.sim.stopHitPct.toFixed(1)}%
+                      </Text>
+                    </View>
+                  </Card>
+
+                  <Card padded={false}>
+                    {(
+                      [
+                        ["Suggested Entry", fmt(quantAnalysis.bracket.entry, 2, ccy)],
+                        ["ATR Target", fmt(quantAnalysis.bracket.target, 2, ccy)],
+                        ["ATR Stop-Loss", fmt(quantAnalysis.bracket.stop, 2, ccy)],
+                        ["Risk : Reward", `1 : ${quantAnalysis.plan.riskReward.toFixed(2)}`],
+                        ["Safe Position Qty", `${quantAnalysis.plan.recommendedShares} shares`],
+                        ["Max Risk (2%)", fmt(quantAnalysis.plan.maxLossAmount, 0, ccy)],
+                        ["Support S1", fmt(quantAnalysis.levels.support, 2, ccy)],
+                        ["Resistance R1", fmt(quantAnalysis.levels.resistance, 2, ccy)],
+                        ["Median Forecast", fmt(quantAnalysis.sim.medianFinalPrice, 2, ccy)],
+                      ] as const
+                    ).map(([label, val], i, arr) => (
+                      <View
+                        key={label}
+                        style={[styles.statRow, i < arr.length - 1 && styles.rowBorder]}
+                      >
+                        <Text style={styles.statLabel}>{label}</Text>
+                        <Text style={styles.statVal}>{val}</Text>
+                      </View>
+                    ))}
+                  </Card>
+                </View>
+              ) : (
+                <Card>
+                  <Text style={styles.dim}>
+                    Need at least 15 candles to run 10,000-replay simulation. Try switching range to 6M or 1Y.
+                  </Text>
+                </Card>
+              )}
+            </>
+          )}
 
           {tab === "overview" && q && (
             <>
@@ -316,4 +450,9 @@ const styles = StyleSheet.create({
   publisher: { fontFamily: FONTS.semibold, color: C.amber, fontSize: 10, marginBottom: 4 },
   newsTitle: { fontFamily: FONTS.medium, color: C.text, fontSize: 13, lineHeight: 19 },
   dim: { fontFamily: FONTS.regular, color: C.textDim, fontSize: 12 },
+  simHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
+  simTitle: { fontFamily: FONTS.semibold, color: C.text, fontSize: 12 },
+  simBadge: { fontFamily: FONTS.monoBold, fontSize: 11 },
+  oddsBar: { flexDirection: "row", height: 10, borderRadius: 6, overflow: "hidden", marginBottom: 8 },
+  oddsLegend: { flexDirection: "row", justifyContent: "space-between" },
 });

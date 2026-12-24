@@ -14,11 +14,20 @@ import {
 } from "lightweight-charts";
 import { apiGet, fmt, fmtBig, type Candle } from "../../lib/api";
 import { sma, ema, vwap, rsi, macd, bollinger, type Point } from "../../lib/indicators";
+import { toHeikinAshi, analyzeKeyLevels } from "@openterminal/shared";
 import { useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
 
 const RANGES = ["1D", "5D", "1M", "6M", "YTD", "1Y", "5Y", "MAX"] as const;
-const CHART_TYPES = ["candles", "bars", "line", "area"] as const;
-const INDICATORS = ["SMA20", "SMA50", "SMA200", "EMA20", "VWAP", "BOLL", "RSI", "MACD"] as const;
+const CHART_TYPES = ["candles", "heikinAshi", "hollow", "bars", "line", "area"] as const;
+const CHART_TYPE_LABELS: Record<(typeof CHART_TYPES)[number], string> = {
+  candles: "Candles",
+  heikinAshi: "Heikin Ashi",
+  hollow: "Hollow",
+  bars: "Bars",
+  line: "Line",
+  area: "Area",
+};
+const INDICATORS = ["SMA20", "SMA50", "SMA200", "EMA20", "VWAP", "BOLL", "SR", "FVG", "RSI", "MACD"] as const;
 
 type Range = (typeof RANGES)[number];
 type ChartType = (typeof CHART_TYPES)[number];
@@ -35,6 +44,8 @@ const INDICATOR_COLOR: Record<string, string> = {
   VWAP: "#10B981",
   RSI: "#14B8A6",
   BOLL: "#818CF8",
+  SR: "#F59E0B",
+  FVG: "#22D3EE",
   MACD: "#14B8A6",
 };
 
@@ -42,7 +53,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
   const symbol = useWidgetSymbol(widget);
   const [range, setRange] = useState<Range>("6M");
   const [chartType, setChartType] = useState<ChartType>("candles");
-  const [active, setActive] = useState<Set<Indicator>>(new Set(["SMA20"]));
+  const [active, setActive] = useState<Set<Indicator>>(new Set(["SMA20", "SR"]));
   const [legend, setLegend] = useState<Candle | null>(null);
   const [isLight, setIsLight] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -66,6 +77,12 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     for (const c of candles ?? []) m.set(c.time, c);
     return m;
   }, [candles]);
+
+  const keyLevels = useMemo(() => {
+    if (!candles || candles.length < 5) return null;
+    if (!active.has("SR") && !active.has("FVG")) return null;
+    return analyzeKeyLevels(candles);
+  }, [candles, active]);
 
   const indicatorData = useMemo(() => {
     if (!candles || candles.length === 0) return null;
@@ -169,34 +186,79 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     const upColor = isLight ? "#059669" : "#10B981";
     const downColor = isLight ? "#DC2626" : "#EF4444";
 
-    if (chartType === "candles") {
-      chart
-        .addSeries(CandlestickSeries, {
-          upColor,
-          downColor,
-          borderUpColor: upColor,
-          borderDownColor: downColor,
-          wickUpColor: upColor,
-          wickDownColor: downColor,
-        })
-        .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
+    const displayCandles = chartType === "heikinAshi" ? toHeikinAshi(candles) : candles;
+
+    let mainSeries: ReturnType<typeof chart.addSeries> | null = null;
+
+    if (chartType === "candles" || chartType === "heikinAshi" || chartType === "hollow") {
+      const s = chart.addSeries(CandlestickSeries, {
+        upColor: chartType === "hollow" ? "transparent" : upColor,
+        downColor,
+        borderUpColor: upColor,
+        borderDownColor: downColor,
+        wickUpColor: upColor,
+        wickDownColor: downColor,
+      });
+      s.setData(displayCandles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
+      mainSeries = s;
     } else if (chartType === "bars") {
-      chart
-        .addSeries(BarSeries, { upColor, downColor })
-        .setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
+      const s = chart.addSeries(BarSeries, { upColor, downColor });
+      s.setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
+      mainSeries = s;
     } else if (chartType === "line") {
-      chart
-        .addSeries(LineSeries, { color: "#14B8A6", lineWidth: 2 })
-        .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
+      const s = chart.addSeries(LineSeries, { color: "#14B8A6", lineWidth: 2 });
+      s.setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
+      mainSeries = s;
     } else {
-      chart
-        .addSeries(AreaSeries, {
-          lineColor: "#14B8A6",
-          lineWidth: 2,
-          topColor: "rgba(20, 184, 166, 0.25)",
-          bottomColor: "rgba(20, 184, 166, 0.0)",
-        })
-        .setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
+      const s = chart.addSeries(AreaSeries, {
+        lineColor: "#14B8A6",
+        lineWidth: 2,
+        topColor: "rgba(20, 184, 166, 0.25)",
+        bottomColor: "rgba(20, 184, 166, 0.0)",
+      });
+      s.setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
+      mainSeries = s;
+    }
+
+    if (mainSeries && keyLevels) {
+      if (active.has("SR")) {
+        mainSeries.createPriceLine({
+          price: keyLevels.resistance,
+          color: "rgba(239, 68, 68, 0.72)",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "R1",
+        });
+        mainSeries.createPriceLine({
+          price: keyLevels.support,
+          color: "rgba(16, 185, 129, 0.72)",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "S1",
+        });
+      }
+      if (active.has("FVG") && keyLevels.fvgZones.length > 0) {
+        const latestFvg = keyLevels.fvgZones[keyLevels.fvgZones.length - 1];
+        const fvgColor = latestFvg.type === "BULL" ? "rgba(20, 184, 166, 0.7)" : "rgba(245, 158, 11, 0.7)";
+        mainSeries.createPriceLine({
+          price: latestFvg.top,
+          color: fvgColor,
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: false,
+          title: `FVG ${latestFvg.type === "BULL" ? "↑" : "↓"}`,
+        });
+        mainSeries.createPriceLine({
+          price: latestFvg.bottom,
+          color: fvgColor,
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: false,
+          title: "",
+        });
+      }
     }
 
     const vol = chart.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" } });
@@ -262,7 +324,22 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       chart.remove();
       chartRef.current = null;
     };
-  }, [candles, chartType, indicatorData, range, byTime, isLight]);
+  }, [candles, chartType, indicatorData, keyLevels, active, range, byTime, isLight]);
+
+  const zoomChart = (factor: number) => {
+    const tsApi = chartRef.current?.timeScale();
+    if (!tsApi) return;
+    const rangeObj = tsApi.getVisibleLogicalRange();
+    if (!rangeObj) return;
+    const span = rangeObj.to - rangeObj.from;
+    const center = (rangeObj.from + rangeObj.to) / 2;
+    const nextSpan = Math.max(10, span * factor);
+    tsApi.setVisibleLogicalRange({ from: center - nextSpan / 2, to: center + nextSpan / 2 });
+  };
+
+  const resetZoom = () => {
+    chartRef.current?.timeScale().fitContent();
+  };
 
   const toggleIndicator = (ind: Indicator) =>
     setActive((prev) => {
@@ -299,13 +376,13 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
             <button
               key={t}
               onClick={() => setChartType(t)}
-              className={`px-2 py-1 rounded-md text-[11px] font-medium capitalize transition-all cursor-pointer ${
+              className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                 chartType === t
-                  ? "bg-[var(--panel-2)] text-[var(--amber)]"
+                  ? "bg-[var(--panel-2)] text-[var(--amber)] font-semibold"
                   : "text-[var(--text-dim)] hover:text-[var(--text)]"
               }`}
             >
-              {t}
+              {CHART_TYPE_LABELS[t]}
             </button>
           ))}
         </div>
@@ -357,6 +434,35 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           </div>
         )}
         <div ref={containerRef} className="w-full h-full" />
+
+        {/* Floating Zoom & Fit Pill */}
+        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] shadow-sm">
+          <button
+            type="button"
+            onClick={() => zoomChart(1.3)}
+            title="Zoom out"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--panel-2)] text-sm font-mono cursor-pointer"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => zoomChart(0.75)}
+            title="Zoom in"
+            className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--panel-2)] text-sm font-mono cursor-pointer"
+          >
+            +
+          </button>
+          <div className="w-px h-3.5 bg-[var(--border)] mx-0.5" />
+          <button
+            type="button"
+            onClick={resetZoom}
+            title="Fit all candles"
+            className="px-2 h-6 rounded-full text-[10.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--amber)] hover:bg-[var(--panel-2)] transition-colors cursor-pointer"
+          >
+            Reset
+          </button>
+        </div>
       </div>
     </div>
   );
