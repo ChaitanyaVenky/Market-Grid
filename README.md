@@ -13,16 +13,16 @@
   <a href="https://marketgrid-one.vercel.app">
     <img src="https://img.shields.io/badge/Launch%20Live%20Web%20App-marketgrid--one.vercel.app-14B8A6?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
   </a>
-  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe">
-    <img src="https://img.shields.io/badge/Download%20Windows-.exe%20v3.1.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows x64" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-Setup-3.2.0-win-x64.exe">
+    <img src="https://img.shields.io/badge/Download%20Windows-.exe%20v3.2.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows x64" />
   </a>
-  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk">
-    <img src="https://img.shields.io/badge/Download%20Android-.apk%20v3.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Download Android APK" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-v3.2.0-android.apk">
+    <img src="https://img.shields.io/badge/Download%20Android-.apk%20v3.2.0-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Download Android APK" />
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v3.1.0-0F766E?style=flat-square" alt="v3.1.0" />
+  <img src="https://img.shields.io/badge/Release-v3.2.0-0F766E?style=flat-square" alt="v3.2.0" />
   <img src="https://img.shields.io/badge/Cost-%240%20%E2%80%A2%20No%20Paid%20API%20Keys-10B981?style=flat-square" alt="Free" />
   <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=flat-square&logo=nextdotjs" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Cloud%20Sync-Google%20Sign--In%20%2B%20Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=0F172A" alt="Firebase" />
@@ -83,13 +83,13 @@ Every tool runs natively inside Market Grid across **Web**, **Windows Desktop**,
 
 ---
 
-## Downloads (`v3.1.0`)
+## Downloads (`v3.2.0`)
 
 | Platform | Direct Download / Link | What's Included |
 | :--- | :--- | :--- |
 | **Web (Instant)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Zero install, Edge-cached live APIs, Focus + Grid modes, all 11 trading tools, Google Sign-In &amp; Cloud Sync |
-| **Windows (x64)** | [**Market-Grid-Setup-3.1.0-win-x64.exe**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-Setup-3.1.0-win-x64.exe) | Self-contained desktop installer with native Google Sign-In, embedded API, all 11 trading tools &amp; optional Local GPU Ollama support |
-| **Android (APK)** | [**Market-Grid-v3.1.0-android.apk**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.1.0/Market-Grid-v3.1.0-android.apk) | Native Android app with Setup Radar, 10k Time Machine, Risk Checks, 1-click Paper Trade, Price Alerts, Trade Pilot &amp; Google Sync |
+| **Windows (x64)** | [**Market-Grid-Setup-3.2.0-win-x64.exe**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-Setup-3.2.0-win-x64.exe) | Self-contained desktop installer with native Google Sign-In, embedded API, all 11 trading tools &amp; optional Local GPU Ollama support |
+| **Android (APK)** | [**Market-Grid-v3.2.0-android.apk**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-v3.2.0-android.apk) | Native Android app with Setup Radar, 10k Time Machine, Risk Checks, 1-click Paper Trade, Price Alerts, Trade Pilot &amp; Google Sync |
 
 Browse all versions on [**GitHub Releases**](https://github.com/ChaitanyaVenky/Market-Grid/releases).
 
@@ -138,7 +138,7 @@ cd android && ./gradlew assembleRelease
 cd Web && npm install && npm run build
 cd ../Windows && npm install && npm run build
 ```
-Outputs `Windows/release/Market-Grid-Setup-3.1.0-win-x64.exe`.
+Outputs `Windows/release/Market-Grid-Setup-3.2.0-win-x64.exe`.
 
 ---
 

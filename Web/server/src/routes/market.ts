@@ -872,29 +872,36 @@ marketRouter.get("/earnings-history/:symbol", async (req, res) => {
   }
   try {
     const data = await cached(`earnings-history:${symbol}`, 3_600_000, async () => {
-      const [surprises, candles] = await Promise.all([
-        nasdaq.earningsSurprise(symbol),
-        withFallback([
-          ["nasdaq", () => nasdaq.history(symbol, "1Y")],
-          ["yahoo", () => yahoo.history(symbol, yahooRange("1Y").range, yahooRange("1Y").interval)],
-          ["stooq", () => stooq.history(symbol)],
-        ]),
-      ]);
-      const sorted = [...candles].sort((a, b) => a.time - b.time);
-      const closeOnOrAfter = (unixSeconds: number) => {
-        for (let i = 0; i < sorted.length; i++) {
-          if (sorted[i].time >= unixSeconds - 3 * 86_400) return i;
+      try {
+        const [surprises, candles] = await Promise.all([
+          nasdaq.earningsSurprise(symbol),
+          withFallback([
+            ["nasdaq", () => nasdaq.history(symbol, "1Y")],
+            ["yahoo", () => yahoo.history(symbol, yahooRange("1Y").range, yahooRange("1Y").interval)],
+            ["stooq", () => stooq.history(symbol)],
+          ]),
+        ]);
+        if (surprises.length > 0) {
+          const sorted = [...candles].sort((a, b) => a.time - b.time);
+          const closeOnOrAfter = (unixSeconds: number) => {
+            for (let i = 0; i < sorted.length; i++) {
+              if (sorted[i].time >= unixSeconds - 3 * 86_400) return i;
+            }
+            return -1;
+          };
+          return surprises.map((s) => {
+            const idx = closeOnOrAfter(s.dateReported);
+            const dayAfterChangePercent =
+              idx >= 0 && idx + 1 < sorted.length
+                ? ((sorted[idx + 1].close - sorted[idx].close) / sorted[idx].close) * 100
+                : null;
+            return { ...s, dayAfterChangePercent };
+          });
         }
-        return -1;
-      };
-      return surprises.map((s) => {
-        const idx = closeOnOrAfter(s.dateReported);
-        const dayAfterChangePercent =
-          idx >= 0 && idx + 1 < sorted.length
-            ? ((sorted[idx + 1].close - sorted[idx].close) / sorted[idx].close) * 100
-            : null;
-        return { ...s, dayAfterChangePercent };
-      });
+      } catch {
+        // Fallback to official SEC EDGAR XBRL companyfacts
+      }
+      return secedgar.earningsFacts(symbol);
     });
     res.json(data);
   } catch (err) {
@@ -926,46 +933,21 @@ marketRouter.get("/insider/:symbol", async (req, res) => {
   }
 });
 
-type CongressTrade = {
-  disclosureDate: string;
-  transactionDate: string;
-  representative: string;
-  party: string;
-  district: string;
-  ticker: string;
-  assetDescription: string;
-  type: string;
-  amount: string;
-};
-
 marketRouter.get("/congress", async (req, res) => {
-  const sym = typeof req.query.symbol === "string" ? req.query.symbol.trim().toUpperCase().replace(/\.(NS|BO)$/, "") : "";
+  const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase() : "";
   try {
-    const all = await cached<CongressTrade[]>("us-congress-trades", 6 * 3_600_000, async () => {
-      const r = await fetch(
-        "https://house-stock-watcher-data.s3-us-west-2.amazonaws.com/data/all_transactions.json",
-        { signal: AbortSignal.timeout(8000) }
-      );
-      if (!r.ok) return [];
-      const raw = (await r.json()) as Array<Record<string, unknown>>;
-      if (!Array.isArray(raw)) return [];
-      return raw
-        .filter((x) => typeof x.ticker === "string" && x.ticker && x.ticker !== "--")
-        .slice(0, 150)
-        .map((x) => ({
-          disclosureDate: String(x.disclosure_date ?? ""),
-          transactionDate: String(x.transaction_date ?? ""),
-          representative: String(x.representative ?? "Member of Congress"),
-          party: String(x.party ?? ""),
-          district: String(x.district ?? ""),
-          ticker: String(x.ticker ?? "").toUpperCase(),
-          assetDescription: String(x.asset_description ?? ""),
-          type: String(x.type ?? ""),
-          amount: String(x.amount ?? ""),
-        }));
-    });
-    const filtered = sym ? all.filter((t) => t.ticker === sym) : all;
-    res.json(filtered.slice(0, 50));
+    const all = await cached("us-congress-ptr-filings", 6 * 3_600_000, () =>
+      secedgar.houseCongressFilings(120)
+    );
+    const filtered = q
+      ? all.filter(
+          (t) =>
+            t.representative.toLowerCase().includes(q) ||
+            t.stateDistrict.toLowerCase().includes(q) ||
+            t.filingDate.toLowerCase().includes(q)
+        )
+      : all;
+    res.json(filtered.slice(0, 60));
   } catch {
     res.json([]);
   }

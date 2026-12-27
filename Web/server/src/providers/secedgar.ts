@@ -2,6 +2,7 @@
 // Free, no key, no rate-limit games (SEC just asks for an identifying User-Agent
 // and stays under ~10 req/s, both trivially satisfied here).
 import { XMLParser } from "fast-xml-parser";
+import { inflateRawSync } from "node:zlib";
 import { mapWithConcurrency } from "../concurrency.js";
 
 // SEC rejects requests whose User-Agent doesn't look like "<app/company> <contact-email>" —
@@ -129,4 +130,148 @@ export async function insiderTransactions(symbol: string, filingLimit = 20): Pro
   const filings = await recentForm4Filings(cik, filingLimit);
   const parsed = await mapWithConcurrency(filings, SEC_FETCH_CONCURRENCY, (f) => parseForm4(cik, f).catch(() => []));
   return parsed.flat().sort((a, b) => b.transactionDate.localeCompare(a.transactionDate));
+}
+
+export type SecEarningsQuarter = {
+  fiscalQuarterEnding: string;
+  dateReported: number;
+  eps: number | null;
+  consensusForecast: number | null;
+  surprisePercent: number | null;
+  revenue: number | null;
+  dayAfterChangePercent: number | null;
+};
+
+/** Official SEC EDGAR XBRL quarterly EPS & Revenue facts (free, reliable fallback). */
+export async function earningsFacts(symbol: string): Promise<SecEarningsQuarter[]> {
+  const cik = await resolveCik(symbol);
+  if (!cik) return [];
+  const data = await edgarFetch(`https://data.sec.gov/api/xbrl/companyfacts/CIK${cik}.json`);
+  const usGaap = data?.facts?.["us-gaap"];
+  if (!usGaap) return [];
+
+  const epsUnits =
+    usGaap?.EarningsPerShareDiluted?.units?.["USD/shares"] ??
+    usGaap?.EarningsPerShareBasic?.units?.["USD/shares"] ??
+    [];
+  const revUnits =
+    usGaap?.RevenueFromContractWithCustomerExcludingAssessedTax?.units?.USD ??
+    usGaap?.Revenues?.units?.USD ??
+    usGaap?.SalesRevenueNet?.units?.USD ??
+    [];
+
+  const revByEnd = new Map<string, number>();
+  for (const r of revUnits as Array<any>) {
+    if ((r.form === "10-Q" || r.form === "10-K") && typeof r.val === "number" && r.end) {
+      revByEnd.set(String(r.end), r.val);
+    }
+  }
+
+  const seen = new Set<string>();
+  const rows: SecEarningsQuarter[] = [];
+  const filtered = (epsUnits as Array<any>)
+    .filter((x) => (x.form === "10-Q" || x.form === "10-K") && typeof x.val === "number" && x.end && x.filed)
+    .sort((a, b) => String(b.end).localeCompare(String(a.end)));
+
+  for (const x of filtered) {
+    const key = `${x.end}-${x.fp ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const filedTs = Math.floor(new Date(String(x.filed) + "T00:00:00Z").getTime() / 1000);
+    rows.push({
+      fiscalQuarterEnding: String(x.end),
+      dateReported: Number.isFinite(filedTs) ? filedTs : 0,
+      eps: Number(x.val),
+      consensusForecast: null,
+      surprisePercent: null,
+      revenue: revByEnd.get(String(x.end)) ?? null,
+      dayAfterChangePercent: null,
+    });
+    if (rows.length >= 8) break;
+  }
+  return rows;
+}
+
+export type CongressFiling = {
+  docId: string;
+  year: number;
+  filingDate: string;
+  representative: string;
+  stateDistrict: string;
+  filingType: string;
+  pdfUrl: string;
+};
+
+/** Extract the first .xml file from a standard ZIP archive using Node's built-in zlib. */
+function extractXmlFromZip(buf: Buffer): string | null {
+  let offset = 0;
+  while (offset + 30 <= buf.length) {
+    if (buf.readUInt32LE(offset) !== 0x04034b50) break;
+    const compression = buf.readUInt16LE(offset + 8);
+    const compressedSize = buf.readUInt32LE(offset + 18);
+    const fileNameLen = buf.readUInt16LE(offset + 26);
+    const extraLen = buf.readUInt16LE(offset + 28);
+    const nameStart = offset + 30;
+    const fileName = buf.subarray(nameStart, nameStart + fileNameLen).toString("utf8");
+    const dataStart = nameStart + fileNameLen + extraLen;
+    const dataEnd = dataStart + compressedSize;
+    if (dataEnd > buf.length) break;
+    if (fileName.toLowerCase().endsWith(".xml")) {
+      const slice = buf.subarray(dataStart, dataEnd);
+      if (compression === 0) return slice.toString("utf8");
+      if (compression === 8) return inflateRawSync(slice).toString("utf8");
+    }
+    offset = dataEnd;
+  }
+  return null;
+}
+
+/** Official US House Clerk Periodic Transaction Reports (STOCK Act stock trades by Congress members). */
+export async function houseCongressFilings(limit = 120): Promise<CongressFiling[]> {
+  const nowYear = new Date().getUTCFullYear();
+  const years = [nowYear, nowYear - 1];
+  const results: CongressFiling[] = [];
+
+  for (const year of years) {
+    if (results.length >= limit) break;
+    try {
+      const res = await fetch(
+        `https://disclosures-clerk.house.gov/public_disc/financial-pdfs/${year}FD.zip`,
+        { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(8000) }
+      );
+      if (!res.ok) continue;
+      const buf = Buffer.from(await res.arrayBuffer());
+      const xml = extractXmlFromZip(buf);
+      if (!xml) continue;
+      const parsed = parser.parse(xml);
+      const members = parsed?.FinancialDisclosure?.Member;
+      const list = Array.isArray(members) ? members : members ? [members] : [];
+      const ptrs = list
+        .filter((m: any) => String(m?.FilingType ?? "").toUpperCase() === "P" && m?.DocID)
+        .map((m: any) => {
+          const first = String(m.First ?? "").trim();
+          const last = String(m.Last ?? "").trim();
+          const docId = String(m.DocID).trim();
+          const rawDate = String(m.FilingDate ?? "").trim();
+          return {
+            docId,
+            year,
+            filingDate: rawDate,
+            representative: `${first} ${last}`.trim() || "Member of Congress",
+            stateDistrict: String(m.StateDst ?? "").trim(),
+            filingType: "Periodic Transaction Report (PTR)",
+            pdfUrl: `https://disclosures-clerk.house.gov/public_disc/ptr-pdfs/${year}/${docId}.pdf`,
+          };
+        })
+        .sort((a: CongressFiling, b: CongressFiling) => {
+          const ta = Date.parse(a.filingDate) || 0;
+          const tb = Date.parse(b.filingDate) || 0;
+          return tb - ta;
+        });
+      results.push(...ptrs);
+    } catch {
+      // try previous year
+    }
+  }
+  return results.slice(0, limit);
 }

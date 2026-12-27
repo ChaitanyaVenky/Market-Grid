@@ -94,12 +94,12 @@ export default function SymbolScreen() {
   });
 
   const congressQ = useQuery({
-    queryKey: ["congress", symbol],
+    queryKey: ["congress"],
     queryFn: () =>
-      apiGet<Array<{ transactionDate: string; representative: string; type: string; amount: string; ticker: string }>>(
-        `/api/congress?symbol=${encodeURIComponent(symbol)}`
+      apiGet<Array<{ docId: string; filingDate: string; representative: string; stateDistrict: string; filingType: string }>>(
+        `/api/congress`
       ),
-    enabled: tab === "pilot" && !isIndia,
+    enabled: tab === "pilot",
     staleTime: 3_600_000,
   });
 
@@ -257,6 +257,42 @@ export default function SymbolScreen() {
               </View>
               {quantAnalysis ? (
                 <View style={{ gap: 12 }}>
+                  {/* Entry Signal Watcher & Flat-By Exit Time */}
+                  <Card>
+                    <View style={styles.simHeader}>
+                      <Text style={styles.simTitle}>Entry Rule Watcher (ORB)</Text>
+                      <Text
+                        style={[
+                          styles.simBadge,
+                          {
+                            color:
+                              (direction === "LONG"
+                                ? (histQ.data?.[histQ.data.length - 1]?.close ?? 0) >= quantAnalysis.levels.orbHigh
+                                : (histQ.data?.[histQ.data.length - 1]?.close ?? 0) <= quantAnalysis.levels.orbLow)
+                                ? C.up
+                                : C.amber,
+                          },
+                        ]}
+                      >
+                        {(direction === "LONG"
+                          ? (histQ.data?.[histQ.data.length - 1]?.close ?? 0) >= quantAnalysis.levels.orbHigh
+                          : (histQ.data?.[histQ.data.length - 1]?.close ?? 0) <= quantAnalysis.levels.orbLow)
+                          ? "TRIGGERED"
+                          : "WAITING"}
+                      </Text>
+                    </View>
+                    <View style={styles.oddsLegend}>
+                      <Text style={styles.dim}>
+                        {direction === "LONG"
+                          ? `Rule: Close ≥ ${fmt(quantAnalysis.levels.orbHigh, 2, ccy)}`
+                          : `Rule: Close ≤ ${fmt(quantAnalysis.levels.orbLow, 2, ccy)}`}
+                      </Text>
+                      <Text style={styles.dim}>
+                        Flat by {isIndia ? "15:15 IST" : "15:45 ET"}
+                      </Text>
+                    </View>
+                  </Card>
+
                   <Card>
                     <View style={styles.simHeader}>
                       <Text style={styles.simTitle}>10,000-Path Outcome Odds (20 Bars)</Text>
@@ -396,6 +432,32 @@ export default function SymbolScreen() {
                     </Text>
                   </Pressable>
 
+                  <Pressable
+                    style={[styles.paperBtn, { backgroundColor: C.panel, borderWidth: 1, borderColor: C.border }]}
+                    onPress={() => {
+                      addPriceAlert({
+                        symbol,
+                        condition: direction === "LONG" ? "ABOVE" : "BELOW",
+                        targetPrice: quantAnalysis.bracket.target,
+                        note: "Take-Profit Target",
+                      });
+                      addPriceAlert({
+                        symbol,
+                        condition: direction === "LONG" ? "BELOW" : "ABOVE",
+                        targetPrice: quantAnalysis.bracket.stop,
+                        note: "Stop-Loss",
+                      });
+                      Alert.alert(
+                        "Stop & Target Alerts Armed",
+                        `Target ${fmt(quantAnalysis.bracket.target, 2, ccy)} and Stop ${fmt(quantAnalysis.bracket.stop, 2, ccy)} added.`
+                      );
+                    }}
+                  >
+                    <Text style={[styles.paperBtnText, { color: C.amber }]}>
+                      Arm Stop & Target Price Alerts
+                    </Text>
+                  </Pressable>
+
                   {/* Price Alerts for this ticker */}
                   <SectionHeader title="Price Alerts" />
                   <Card>
@@ -504,25 +566,25 @@ export default function SymbolScreen() {
                 </Card>
               )}
 
-              {!isIndia && (
-                <Card>
-                  <Text style={styles.simTitle}>US Congress Filings ({formatDisplaySymbol(symbol)})</Text>
-                  {congressQ.isLoading ? (
-                    <Text style={[styles.dim, { marginTop: 6 }]}>Checking public STOCK Act disclosures…</Text>
-                  ) : (congressQ.data ?? []).length > 0 ? (
-                    (congressQ.data ?? []).slice(0, 6).map((c, i) => (
-                      <View key={i} style={[styles.statRow, styles.rowBorder, { paddingHorizontal: 0 }]}>
-                        <Text style={styles.statLabel} numberOfLines={1}>{c.representative}</Text>
-                        <Text style={styles.statVal}>{c.type} · {c.amount}</Text>
-                      </View>
-                    ))
-                  ) : (
-                    <Text style={[styles.dim, { marginTop: 6 }]}>
-                      No recent US House disclosures found for {formatDisplaySymbol(symbol)}.
-                    </Text>
-                  )}
-                </Card>
-              )}
+              <Card>
+                <Text style={styles.simTitle}>US Congress Official PTR Filings</Text>
+                {congressQ.isLoading ? (
+                  <Text style={[styles.dim, { marginTop: 6 }]}>Checking official US House Clerk disclosures…</Text>
+                ) : (congressQ.data ?? []).length > 0 ? (
+                  (congressQ.data ?? []).slice(0, 8).map((c) => (
+                    <View key={c.docId} style={[styles.statRow, styles.rowBorder, { paddingHorizontal: 0 }]}>
+                      <Text style={styles.statLabel} numberOfLines={1}>
+                        {c.representative} {c.stateDistrict ? `(${c.stateDistrict})` : ""}
+                      </Text>
+                      <Text style={styles.statVal}>{c.filingDate}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={[styles.dim, { marginTop: 6 }]}>
+                    Official US House Clerk disclosures are temporarily unavailable.
+                  </Text>
+                )}
+              </Card>
             </View>
           )}
 

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import {
+  analyzeKeyLevels,
   buildTradePlan,
   formatDisplaySymbol,
   isIndianSymbol,
@@ -18,6 +19,11 @@ import {
   listGuestTransactions,
   saveGuestTransactions,
 } from "../../lib/cloudPortfolio";
+import {
+  addUserAlert,
+  listGuestAlerts,
+  saveGuestAlerts,
+} from "../../lib/cloudAlerts";
 
 function FanChartSvg({ result }: { result: TimeMachineResult }) {
   const allPts = [
@@ -98,7 +104,9 @@ export default function TradeLabWidget() {
   const [capital, setCapital] = useState<string>(isIndia ? "100000" : "10000");
   const [maxRiskPct, setMaxRiskPct] = useState<string>("1");
   const [horizonBars, setHorizonBars] = useState<number>(20);
+  const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
   const [stagedSuccess, setStagedSuccess] = useState<string | null>(null);
+  const [alertsSuccess, setAlertsSuccess] = useState<string | null>(null);
 
   // Auto-populate smart ATR-based bracket whenever symbol, candles, or side change
   useEffect(() => {
@@ -107,8 +115,19 @@ export default function TradeLabWidget() {
     setEntry(String(br.entry));
     setStop(String(br.stop));
     setTarget(String(br.target));
+    setConfirmOpen(false);
     setStagedSuccess(null);
+    setAlertsSuccess(null);
   }, [activeSymbol, candles.length, side]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const keyLevels = useMemo(() => (candles.length >= 5 ? analyzeKeyLevels(candles) : null), [candles]);
+  const lastClose = candles.length > 0 ? candles[candles.length - 1]!.close : 0;
+  const entryTriggered = keyLevels
+    ? side === "LONG"
+      ? lastClose >= keyLevels.orbHigh
+      : lastClose <= keyLevels.orbLow
+    : false;
+  const flatByLabel = isIndia ? "15:15 IST (NSE Close 15:30)" : "15:45 ET (US Close 16:00)";
 
   const numEntry = Number(entry) || 0;
   const numStop = Number(stop) || 0;
@@ -169,7 +188,63 @@ export default function TradeLabWidget() {
       return payload;
     },
     onSuccess: (tx) => {
+      setConfirmOpen(false);
       setStagedSuccess(`Paper ${tx.side} logged: ${tx.quantity} × ${formatDisplaySymbol(tx.symbol)} @ ${fmt(tx.price, 2, ccy)}`);
+    },
+  });
+
+  const setBracketAlerts = useMutation({
+    mutationFn: async () => {
+      if (numStop <= 0 || numTarget <= 0) throw new Error("Enter valid Stop and Target prices first.");
+      const stopCond: "ABOVE" | "BELOW" = side === "LONG" ? "BELOW" : "ABOVE";
+      const targetCond: "ABOVE" | "BELOW" = side === "LONG" ? "ABOVE" : "BELOW";
+      if (user) {
+        await addUserAlert(user.uid, {
+          symbol: activeSymbol,
+          condition: targetCond,
+          targetPrice: numTarget,
+          currency: ccy,
+          note: `${side} Take-Profit Target`,
+          active: true,
+        });
+        await addUserAlert(user.uid, {
+          symbol: activeSymbol,
+          condition: stopCond,
+          targetPrice: numStop,
+          currency: ccy,
+          note: `${side} Stop-Loss`,
+          active: true,
+        });
+        qc.invalidateQueries({ queryKey: ["cloud-alerts", user.uid] });
+      } else {
+        const cur = listGuestAlerts();
+        saveGuestAlerts([
+          {
+            id: `g-al-t-${Date.now()}`,
+            symbol: activeSymbol,
+            condition: targetCond,
+            targetPrice: numTarget,
+            currency: ccy,
+            note: `${side} Take-Profit Target`,
+            active: true,
+            createdAt: Date.now(),
+          },
+          {
+            id: `g-al-s-${Date.now() + 1}`,
+            symbol: activeSymbol,
+            condition: stopCond,
+            targetPrice: numStop,
+            currency: ccy,
+            note: `${side} Stop-Loss`,
+            active: true,
+            createdAt: Date.now(),
+          },
+          ...cur,
+        ]);
+      }
+    },
+    onSuccess: () => {
+      setAlertsSuccess(`Alerts armed: Target ${fmt(numTarget, 2, ccy)} & Stop ${fmt(numStop, 2, ccy)}`);
     },
   });
 
@@ -207,6 +282,24 @@ export default function TradeLabWidget() {
           ))}
         </div>
       </div>
+
+      {/* Entry Signal Watcher & Exit Flat-By Strip */}
+      {keyLevels && (
+        <div className="p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-[var(--text)]">Entry Rule Watcher (ORB)</span>
+            <span className={entryTriggered ? "pill-up text-[10px]" : "px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-bold"}>
+              {entryTriggered ? "TRIGGERED" : "WAITING"}
+            </span>
+          </div>
+          <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+            <span>
+              Rule: {side === "LONG" ? `Close ≥ ${fmt(keyLevels.orbHigh, 2, ccy)}` : `Close ≤ ${fmt(keyLevels.orbLow, 2, ccy)}`}
+            </span>
+            <span className="font-mono text-[10.5px] text-[var(--text-dim)]">Flat by {flatByLabel.split(" ")[0]} {flatByLabel.split(" ")[1]}</span>
+          </div>
+        </div>
+      )}
 
       {/* Bracket & Budget Inputs */}
       <div className="grid grid-cols-3 gap-2">
@@ -348,21 +441,62 @@ export default function TradeLabWidget() {
               {stagedSuccess}
             </div>
           )}
+          {alertsSuccess && (
+            <div className="p-2 rounded-lg bg-[var(--amber-soft)] text-[var(--amber)] text-[11.5px] font-semibold">
+              {alertsSuccess}
+            </div>
+          )}
           {stagePaperTrade.error && (
             <div className="p-2 rounded-lg bg-[var(--down-soft)] text-[var(--down)] text-[11.5px]">
               {(stagePaperTrade.error as Error).message}
             </div>
           )}
 
-          <button
-            onClick={() => stagePaperTrade.mutate()}
-            disabled={stagePaperTrade.isPending || plan.recommendedShares < 1}
-            className="w-full py-2 px-3 rounded-xl bg-[var(--amber)] hover:bg-[var(--amber-hover)] text-white font-semibold text-[12.5px] transition-colors cursor-pointer disabled:opacity-50"
-          >
-            {stagePaperTrade.isPending
-              ? "Logging Paper Trade…"
-              : `Log Paper ${side === "LONG" ? "BUY" : "SELL"} (${plan.recommendedShares} sh)`}
-          </button>
+          {confirmOpen ? (
+            <div className="p-2.5 rounded-xl bg-[var(--panel)] border border-[var(--amber)]/50 space-y-2">
+              <div className="text-[11.5px] font-semibold text-[var(--text)]">
+                Confirm Paper {side === "LONG" ? "BUY" : "SELL"} Order
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                Paper {side === "LONG" ? "BUY" : "SELL"} <strong>{plan.recommendedShares} shares</strong> of{" "}
+                <strong>{formatDisplaySymbol(activeSymbol)}</strong> at <strong>{fmt(numEntry, 2, ccy)}</strong>{" "}
+                (Stop {fmt(numStop, 2, ccy)}, Target {fmt(numTarget, 2, ccy)}, Max Loss {fmt(plan.maxLossAmount, 0, ccy)}).
+                Nothing executes without your explicit yes.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => stagePaperTrade.mutate()}
+                  disabled={stagePaperTrade.isPending}
+                  className="flex-1 py-1.5 px-3 rounded-lg bg-[var(--up)] text-white font-semibold text-[11.5px] cursor-pointer disabled:opacity-50"
+                >
+                  {stagePaperTrade.isPending ? "Logging…" : "Yes, Log Paper Order"}
+                </button>
+                <button
+                  onClick={() => setConfirmOpen(false)}
+                  className="px-3 py-1.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)] text-[var(--text-secondary)] text-[11.5px] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setConfirmOpen(true)}
+                disabled={plan.recommendedShares < 1}
+                className="py-2 px-3 rounded-xl bg-[var(--amber)] hover:bg-[var(--amber-hover)] text-white font-semibold text-[12px] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Paper {side === "LONG" ? "BUY" : "SELL"} ({plan.recommendedShares} sh)
+              </button>
+              <button
+                onClick={() => setBracketAlerts.mutate()}
+                disabled={setBracketAlerts.isPending}
+                className="py-2 px-3 rounded-xl bg-[var(--panel)] border border-[var(--border)] hover:border-[var(--amber)] text-[var(--text)] font-semibold text-[12px] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Arm Stop/Target Alerts
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

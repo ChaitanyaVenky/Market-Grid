@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { apiGet, fmt, fmtBig } from "../../lib/api";
-import { useTerminal, useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
+import { useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
 
 type InsiderTransaction = {
   filingDate: string;
@@ -21,16 +21,14 @@ type InsiderTransaction = {
   sharesOwnedAfter: number | null;
 };
 
-type CongressTrade = {
-  disclosureDate: string;
-  transactionDate: string;
+type CongressFiling = {
+  docId: string;
+  year: number;
+  filingDate: string;
   representative: string;
-  party: string;
-  district: string;
-  ticker: string;
-  assetDescription: string;
-  type: string;
-  amount: string;
+  stateDistrict: string;
+  filingType: string;
+  pdfUrl: string;
 };
 
 const CODE_LABEL: Record<string, string> = {
@@ -46,8 +44,8 @@ const CODE_LABEL: Record<string, string> = {
 
 export default function InsiderWidget({ widget }: { widget: WidgetInstance }) {
   const symbol = useWidgetSymbol(widget);
-  const setActiveSymbol = useTerminal((s) => s.setActiveSymbol);
-  const [tab, setTab] = useState<"sec" | "congress">("sec");
+  const [tab, setTab] = useState<"congress" | "sec">("congress");
+  const [query, setQuery] = useState("");
 
   const { data = [], isLoading, error } = useQuery({
     queryKey: ["insider", symbol],
@@ -57,31 +55,49 @@ export default function InsiderWidget({ widget }: { widget: WidgetInstance }) {
   });
 
   const { data: congress = [], isLoading: congressLoading } = useQuery({
-    queryKey: ["congress"],
-    queryFn: () => apiGet<CongressTrade[]>("/api/congress"),
+    queryKey: ["congress", query],
+    queryFn: () =>
+      apiGet<CongressFiling[]>(
+        query.trim() ? `/api/congress?q=${encodeURIComponent(query.trim())}` : "/api/congress"
+      ),
     staleTime: 3_600_000,
     enabled: tab === "congress",
   });
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center gap-1 p-2 border-b border-[var(--border)] shrink-0">
-        <button
-          onClick={() => setTab("sec")}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-            tab === "sec" ? "bg-[var(--amber-soft)] text-[var(--amber)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"
-          }`}
-        >
-          SEC Form 4 ({symbol})
-        </button>
-        <button
-          onClick={() => setTab("congress")}
-          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-            tab === "congress" ? "bg-[var(--amber-soft)] text-[var(--amber)]" : "text-[var(--text-dim)] hover:text-[var(--text)]"
-          }`}
-        >
-          US Congress Filings
-        </button>
+      <div className="flex items-center justify-between gap-2 p-2 border-b border-[var(--border)] shrink-0 flex-wrap">
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => setTab("congress")}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              tab === "congress"
+                ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            US Congress Filings (Official PTR)
+          </button>
+          <button
+            onClick={() => setTab("sec")}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              tab === "sec"
+                ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            SEC Form 4 ({symbol})
+          </button>
+        </div>
+
+        {tab === "congress" && (
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter rep or state (e.g. Pelosi, CA)…"
+            className="!py-1 !px-2.5 !text-[11px] w-56"
+          />
+        )}
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -124,7 +140,7 @@ export default function InsiderWidget({ widget }: { widget: WidgetInstance }) {
                 {data.length === 0 && (
                   <tr>
                     <td colSpan={8} className="dim p-3">
-                      No recent SEC Form 4 transactions for {symbol}. Switch to US Congress Filings or select a US stock.
+                      No recent SEC Form 4 transactions for {symbol}. Select a US stock (e.g. AAPL, NVDA) or view US Congress Filings.
                     </td>
                   </tr>
                 )}
@@ -132,43 +148,41 @@ export default function InsiderWidget({ widget }: { widget: WidgetInstance }) {
             </table>
           )
         ) : congressLoading ? (
-          <div className="p-3 dim text-xs">Loading public US Congress STOCK Act filings…</div>
+          <div className="p-3 dim text-xs">Loading official US House Clerk STOCK Act filings…</div>
         ) : (
           <table className="data-table">
             <thead>
               <tr>
-                <th>Date</th>
-                <th>Ticker</th>
+                <th>Filed Date</th>
                 <th>Representative</th>
-                <th>Action</th>
-                <th>Amount</th>
+                <th>District</th>
+                <th>Filing</th>
+                <th>Official PDF</th>
               </tr>
             </thead>
             <tbody>
-              {congress.map((c, i) => {
-                const isBuy = c.type.toLowerCase().includes("purchase");
-                return (
-                  <tr
-                    key={`${c.representative}-${c.ticker}-${i}`}
-                    onClick={() => setActiveSymbol(c.ticker)}
-                    className="cursor-pointer hover:bg-[var(--panel-2)]"
-                  >
-                    <td className="!text-left dim whitespace-nowrap">{c.transactionDate || c.disclosureDate}</td>
-                    <td className="!text-left font-mono font-semibold text-[var(--amber)]">{c.ticker}</td>
-                    <td className="!text-left truncate max-w-[180px]" title={c.representative}>
-                      {c.representative} {c.district ? `(${c.district})` : ""}
-                    </td>
-                    <td className={isBuy ? "up font-semibold" : "down font-semibold"}>
-                      {isBuy ? "Purchase" : c.type || "Sale"}
-                    </td>
-                    <td className="dim whitespace-nowrap">{c.amount}</td>
-                  </tr>
-                );
-              })}
+              {congress.map((c) => (
+                <tr key={`${c.year}-${c.docId}`}>
+                  <td className="!text-left dim whitespace-nowrap">{c.filingDate}</td>
+                  <td className="!text-left font-semibold text-[var(--text)]">{c.representative}</td>
+                  <td className="!text-left font-mono text-[var(--amber)]">{c.stateDistrict || "—"}</td>
+                  <td className="!text-left dim">{c.filingType}</td>
+                  <td className="!text-right">
+                    <a
+                      href={c.pdfUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[var(--amber)] hover:underline font-semibold text-[11px]"
+                    >
+                      View PTR PDF ↗
+                    </a>
+                  </td>
+                </tr>
+              ))}
               {congress.length === 0 && (
                 <tr>
                   <td colSpan={5} className="dim p-3">
-                    Public US House disclosure mirror is currently quiet or rate-limited. Try again shortly.
+                    No matching US House Clerk PTR filings found. Try clearing your filter.
                   </td>
                 </tr>
               )}

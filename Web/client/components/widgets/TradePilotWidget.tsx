@@ -39,6 +39,17 @@ export default function TradePilotWidget() {
     staleTime: 60_000,
   });
 
+  const { data: earnings = [] } = useQuery({
+    queryKey: ["earnings-history", activeSymbol],
+    queryFn: () =>
+      apiGet<Array<{ fiscalQuarterEnding: string; eps: number | null; surprisePercent: number | null; revenue?: number | null }>>(
+        `/api/earnings-history/${encodeURIComponent(activeSymbol)}`
+      ),
+    enabled: !isIndianSymbol(activeSymbol),
+    staleTime: 3_600_000,
+    retry: false,
+  });
+
   const [messages, setMessages] = useState<PilotMsg[]>([
     {
       role: "pilot",
@@ -71,7 +82,20 @@ export default function TradePilotWidget() {
         quote?.price != null && quote?.week52Low != null && quote?.week52High != null && quote.week52High > quote.week52Low
           ? `${(((quote.price - quote.week52Low) / (quote.week52High - quote.week52Low)) * 100).toFixed(0)}% of 52W range`
           : "—";
-      return `${displaySym} Fundamentals & Earnings Brief:\n• P/E (TTM): ${quote?.pe != null ? quote.pe.toFixed(2) : "—"} · EPS: ${quote?.eps != null ? fmt(quote.eps, 2, ccy) : "—"}\n• Market Cap: ${quote?.marketCap != null ? fmt(quote.marketCap / (ccy === "INR" ? 1e7 : 1e9), 1) + (ccy === "INR" ? " Cr" : "B") : "—"} · Beta: ${quote?.beta != null ? quote.beta.toFixed(2) : "—"}\n• Dividend Yield: ${quote?.dividendYield != null ? `${(quote.dividendYield * 100).toFixed(2)}%` : "—"}\n• 52-Week Position: ${pos52} (Low ${fmt(quote?.week52Low, 2, ccy)} – High ${fmt(quote?.week52High, 2, ccy)})\n• Recent Trend Bias: ${levels.bias} · Daily Volatility: ${sim.dailyVolatilityPct.toFixed(2)}%`;
+      const qLines =
+        earnings.length > 0
+          ? "\n\nRecent SEC / Quarterly Filings:\n" +
+            earnings
+              .slice(0, 4)
+              .map(
+                (e) =>
+                  `• ${e.fiscalQuarterEnding}: EPS ${e.eps != null ? `$${e.eps.toFixed(2)}` : "—"}${
+                    e.surprisePercent != null ? ` (${e.surprisePercent >= 0 ? "+" : ""}${e.surprisePercent.toFixed(1)}% vs est)` : ""
+                  }${e.revenue != null ? ` · Rev $${(e.revenue / 1e9).toFixed(2)}B` : ""}`
+              )
+              .join("\n")
+          : "";
+      return `${displaySym} Fundamentals & Earnings Report:\n• P/E (TTM): ${quote?.pe != null ? quote.pe.toFixed(2) : "—"} · EPS: ${quote?.eps != null ? fmt(quote.eps, 2, ccy) : "—"}\n• Market Cap: ${quote?.marketCap != null ? fmt(quote.marketCap / (ccy === "INR" ? 1e7 : 1e9), 1) + (ccy === "INR" ? " Cr" : "B") : "—"} · Beta: ${quote?.beta != null ? quote.beta.toFixed(2) : "—"}\n• Dividend Yield: ${quote?.dividendYield != null ? `${(quote.dividendYield * 100).toFixed(2)}%` : "—"}\n• 52-Week Position: ${pos52} (Low ${fmt(quote?.week52Low, 2, ccy)} – High ${fmt(quote?.week52High, 2, ccy)})\n• Recent Trend Bias: ${levels.bias} · Volatility: ${sim.dailyVolatilityPct.toFixed(2)}%${qLines}`;
     }
 
     if (q.includes("level") || q.includes("fvg") || q.includes("support")) {
