@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell, dialog, Menu } = require("electron");
+const { app, BrowserWindow, shell, dialog, Menu, Notification, ipcMain, session } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -218,6 +218,7 @@ function createMainWindow(webUrl) {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -267,7 +268,36 @@ function createMainWindow(webUrl) {
 }
 
 app.whenReady().then(async () => {
+  app.setAppUserModelId("Market Grid");
   app.userAgentFallback = CHROME_UA;
+
+  if (session && session.defaultSession) {
+    session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+      callback(permission === "notifications");
+    });
+  }
+
+  ipcMain.on("mg-notify", (_event, payload) => {
+    try {
+      if (Notification.isSupported()) {
+        const n = new Notification({
+          title: String(payload?.title || "Market Grid Alert"),
+          body: String(payload?.body || ""),
+          icon: path.join(__dirname, "assets", "icon.ico"),
+        });
+        n.on("click", () => {
+          if (mainWindow) {
+            if (mainWindow.isMinimized()) mainWindow.restore();
+            mainWindow.focus();
+          }
+        });
+        n.show();
+      }
+    } catch {
+      // ignore toast errors
+    }
+  });
+
   createSplash();
   try {
     const { webUrl } = await startEmbeddedServers();

@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('mg-theme');if(t==='light'){document.documentElement.classList.remove('dark');document.documentElement.classList.add('light');}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('mg-theme')||'obsidian';var all=['dark','obsidian','midnight','nordic','cyber','light'];all.forEach(function(c){document.documentElement.classList.remove(c);});if(t==='dark')t='obsidian';if(all.indexOf(t)===-1)t='obsidian';document.documentElement.classList.add(t);}catch(e){}})();`,
           }}
         />
       </head>

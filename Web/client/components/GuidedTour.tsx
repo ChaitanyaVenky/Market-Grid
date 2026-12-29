@@ -13,7 +13,7 @@ type TourStep = {
   action?: () => void;
 };
 
-const TOUR_STORAGE_KEY = "marketgrid_tour_seen_v34";
+const TOUR_STORAGE_KEY = "marketgrid_tour_seen_v40";
 
 export default function GuidedTour() {
   const { user, promptDismissed } = useAuth();
@@ -29,10 +29,10 @@ export default function GuidedTour() {
   const steps: TourStep[] = [
     {
       id: "welcome",
-      title: "Welcome to Market Grid v3.4",
+      title: "Welcome to Market Grid v4.0",
       whereToClick: "Follow this quick guide (reopen anytime via '? Guide' in the top bar).",
       whatYouGet:
-        "Live Feed Cadence: Crypto (BTC/ETH/SOL) streams every 1 second via live WebSocket (0s delay); NSE/BSE & US stocks auto-refresh every 3s from free public feeds (~15m exchange delay). Let's tour where every tool lives!",
+        "New in v4.0: 1s/1m/5m/15m/30m/1h/4h intraday timeframes, mouse-wheel & price-axis stretch zoom, full 3-tab EMA/Indicator Settings, native Chrome/Windows/Android EMA-intercept notifications, and 5 signature UI themes!",
     },
     {
       id: "search",
@@ -54,10 +54,10 @@ export default function GuidedTour() {
     {
       id: "indicators",
       selector: '[data-tour="chart-toolbar"]',
-      title: "3. Live Streaming Chart & 28 Pro Indicators",
-      whereToClick: "Click 'fx Indicators' or quick chips (SuperTrend, PDH/PDL, Auto S/R, FVG, Heikin Ashi).",
+      title: "3. 1m–4h Intraday Chart, Wheel Zoom & EMA Settings (⚙)",
+      whereToClick: "Pick 1m, 5m, 15m, 30m, 1h, 4h on the toolbar, scroll mouse wheel on chart or right price axis, and click ⚙ on EMA in the legend.",
       whatYouGet:
-        "Add SuperTrend, Ichimoku Cloud, VWAP Bands, Bollinger/Keltner/Donchian Channels, Stoch RSI, Volume Delta (CVD), Pivot Points, Auto Fibonacci, and live 1s/3s price updates.",
+        "Elongate down to every minute/second bar, stretch vertical price limits, add multiple custom EMAs (Inputs, Color, Line Pattern, Offset), or draw horizontal alert lines.",
     },
     {
       id: "tradelab",
@@ -98,10 +98,10 @@ export default function GuidedTour() {
     {
       id: "alerts",
       selector: '[data-tour="rail-alerts"]',
-      title: "7. Cloud Price Alerts",
-      whereToClick: "Click the bell icon on the Right Icon Rail.",
+      title: "7. Smart EMA Intercept & Price Notifications",
+      whereToClick: "Click the bell icon on the Right Icon Rail (or Top Bar) and click 'Allow' to enable OS notifications.",
       whatYouGet:
-        "Set ABOVE or BELOW price triggers that sync with your Google account and fire live notifications when hit.",
+        "Get Chrome browser, Windows Desktop Toast, and Android notifications + audio chimes when price touches/crosses your custom EMA, VWAP, SuperTrend, Bollinger, S/R, PDH/PDL, or target price.",
       action: () => {
         setViewMode("focus");
         setRightDrawer("alerts");

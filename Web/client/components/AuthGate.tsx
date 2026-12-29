@@ -53,8 +53,8 @@ export function LoginPromptModal() {
       desc: "Crypto (BTC, ETH, SOL) streams every 1 second via live WebSocket (0s delay). NSE/BSE & US stocks auto-refresh every 3s from free public feeds (~15m exchange delay).",
     },
     {
-      title: "28 Pro Indicators + 11 Built-In Trading Tools",
-      desc: "SuperTrend, Ichimoku, VWAP Bands, CVD, 10k Time Machine, 2-Line PDH/PDL Backtester, Setup Radar, Price Alerts & US Congress PTRs.",
+      title: "1m–4h Intraday Charts + 5 Signature Themes",
+      desc: "Mouse-wheel zoom, vertical price-axis stretch, custom EMA settings (Inputs/Style/Visibility), and native Chrome, Windows & Android intercept notifications.",
     },
     {
       title: "Daily Cloud Sync (Private & Isolated)",
@@ -79,7 +79,7 @@ export function LoginPromptModal() {
                   Market Grid
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v3.4
+                  v4.0
                 </span>
               </div>
               <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">

@@ -93,15 +93,40 @@ const RANGE_TO_KLINE: Record<string, { interval: string; limit: number }> = {
   "1D": { interval: "5m", limit: 288 },
   "5D": { interval: "15m", limit: 480 },
   "1M": { interval: "1h", limit: 720 },
-  "6M": { interval: "4h", limit: 1080 },
+  "3M": { interval: "2h", limit: 1000 },
+  "6M": { interval: "4h", limit: 1000 },
   YTD: { interval: "1d", limit: 400 },
   "1Y": { interval: "1d", limit: 365 },
   "5Y": { interval: "1w", limit: 260 },
   MAX: { interval: "1M", limit: 200 },
+  ALL: { interval: "1M", limit: 200 },
 };
 
-export async function history(symbol: string, rangeKey: string): Promise<Candle[]> {
-  const { interval, limit } = RANGE_TO_KLINE[rangeKey] ?? RANGE_TO_KLINE["6M"];
+const EXPLICIT_INTERVAL_MAP: Record<string, { interval: string; limit: number }> = {
+  "1s": { interval: "1s", limit: 600 },
+  "1m": { interval: "1m", limit: 750 },
+  "3m": { interval: "3m", limit: 750 },
+  "5m": { interval: "5m", limit: 750 },
+  "15m": { interval: "15m", limit: 750 },
+  "30m": { interval: "30m", limit: 750 },
+  "1h": { interval: "1h", limit: 750 },
+  "2h": { interval: "2h", limit: 750 },
+  "4h": { interval: "4h", limit: 750 },
+  "1d": { interval: "1d", limit: 750 },
+  "1D": { interval: "1d", limit: 750 },
+  "1w": { interval: "1w", limit: 400 },
+  "1W": { interval: "1w", limit: 400 },
+  "1wk": { interval: "1w", limit: 400 },
+  "1M": { interval: "1M", limit: 240 },
+  "1mo": { interval: "1M", limit: 240 },
+};
+
+export async function history(symbol: string, rangeKey: string, explicitInterval?: string): Promise<Candle[]> {
+  const spec =
+    (explicitInterval && EXPLICIT_INTERVAL_MAP[explicitInterval]) ||
+    RANGE_TO_KLINE[rangeKey] ||
+    RANGE_TO_KLINE["6M"];
+  const { interval, limit } = spec;
   const base = extractCryptoBase(symbol) ?? symbol.toUpperCase();
   const pair = base + "USDT";
   const res = await fetch(

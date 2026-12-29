@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,6 +9,7 @@ import {
   analyzeKeyLevels,
   buildTradePlan,
   currencyPrefix,
+  ema,
   fmt,
   fmtBig,
   fmtISTTime,
@@ -24,6 +25,10 @@ import {
 } from "../../src/shared";
 import { FONTS } from "../../src/lib/fonts";
 import { apiGet, apiPost } from "../../src/lib/api";
+import {
+  requestAndroidNotificationPermission,
+  sendAndroidNotification,
+} from "../../src/lib/notifications";
 import { useMobileTerminal } from "../../src/store/terminal";
 import { CandleChart } from "../../src/components/CandleChart";
 import {
@@ -37,7 +42,18 @@ import {
 } from "../../src/components/TerminalUI";
 
 const C = TERMINAL_THEME.colors;
-const RANGES = ["1D", "5D", "1M", "6M", "1Y", "5Y"] as const;
+const INTERVAL_CHIPS = [
+  { label: "1m", interval: "1m", range: "1D", intraday: true },
+  { label: "5m", interval: "5m", range: "1D", intraday: true },
+  { label: "15m", interval: "15m", range: "5D", intraday: true },
+  { label: "30m", interval: "30m", range: "5D", intraday: true },
+  { label: "1h", interval: "1h", range: "1M", intraday: true },
+  { label: "4h", interval: "4h", range: "3M", intraday: true },
+  { label: "1D", interval: "1D", range: "6M", intraday: false },
+  { label: "1W", interval: "1W", range: "5Y", intraday: false },
+  { label: "1M", interval: "1M", range: "MAX", intraday: false },
+] as const;
+const EMA_PRESETS = [9, 20, 21, 50, 100, 200] as const;
 
 export default function SymbolScreen() {
   const router = useRouter();
@@ -55,24 +71,32 @@ export default function SymbolScreen() {
   const inWatchlist = watchlist.includes(symbol) || selectedCrypto.includes(symbol);
   const qc = useQueryClient();
 
-  const [range, setRange] = useState<(typeof RANGES)[number]>("6M");
-  const [sma20, setSma20] = useState(true);
-  const [ema50, setEma50] = useState(false);
+  const [tfIdx, setTfIdx] = useState<number>(1); // default 5m
+  const activeTf = INTERVAL_CHIPS[tfIdx] ?? INTERVAL_CHIPS[1];
+  const [sma20, setSma20] = useState(false);
+  const [emaOn, setEmaOn] = useState(true);
+  const [emaLen, setEmaLen] = useState<number>(20);
+  const [showEmaSettings, setShowEmaSettings] = useState(false);
   const [vwapOn, setVwapOn] = useState(false);
   const [tab, setTab] = useState<"overview" | "tradelab" | "pilot" | "news" | "options">("overview");
   const [direction, setDirection] = useState<"LONG" | "SHORT">("LONG");
-  const [alertCond, setAlertCond] = useState<"ABOVE" | "BELOW">("ABOVE");
+  const [alertCond, setAlertCond] = useState<"ABOVE" | "BELOW" | "EMA_CROSS">("EMA_CROSS");
   const [alertPrice, setAlertPrice] = useState("");
+  const firedAlertsRef = useRef<Set<string>>(new Set());
 
   const quoteQ = useQuery({
     queryKey: ["quote", symbol],
     queryFn: async () => (await apiGet<Quote[]>(`/api/quotes?symbols=${encodeURIComponent(symbol)}`))[0],
-    refetchInterval: 10_000,
+    refetchInterval: 5_000,
   });
 
   const histQ = useQuery({
-    queryKey: ["history", symbol, range],
-    queryFn: () => apiGet<Candle[]>(`/api/history/${encodeURIComponent(symbol)}?range=${range}`),
+    queryKey: ["history", symbol, activeTf.range, activeTf.interval],
+    queryFn: () =>
+      apiGet<Candle[]>(
+        `/api/history/${encodeURIComponent(symbol)}?range=${activeTf.range}&interval=${activeTf.interval}`
+      ),
+    refetchInterval: activeTf.intraday ? 8_000 : 30_000,
   });
 
   const newsQ = useQuery({
@@ -131,6 +155,47 @@ export default function SymbolScreen() {
 
   const q = quoteQ.data;
   const ccy = q?.currency ?? (isIndia ? "INR" : "USD");
+
+  // Live evaluation of Price & EMA-Intercept alerts -> fires native Android system status-bar notification!
+  useEffect(() => {
+    const live = q?.price ?? 0;
+    const bars = histQ.data ?? [];
+    if (live <= 0 || symbolAlerts.length === 0) return;
+
+    for (const a of symbolAlerts) {
+      if (firedAlertsRef.current.has(a.id)) continue;
+      let hit = false;
+      let msg = "";
+      if (a.condition === "ABOVE" && live >= a.targetPrice) {
+        hit = true;
+        msg = `${formatDisplaySymbol(symbol)} crossed above ${fmt(a.targetPrice, 2, ccy)} (Live ${fmt(live, 2, ccy)})`;
+      } else if (a.condition === "BELOW" && live <= a.targetPrice) {
+        hit = true;
+        msg = `${formatDisplaySymbol(symbol)} crossed below ${fmt(a.targetPrice, 2, ccy)} (Live ${fmt(live, 2, ccy)})`;
+      } else if (a.condition === "EMA_CROSS" && bars.length >= 5) {
+        const len = a.emaLength || a.targetPrice || 20;
+        const e = ema(bars, len);
+        if (e.length >= 2) {
+          const prevBar = bars[bars.length - 2]!;
+          const prevE = e[e.length - 2]!.value;
+          const currE = e[e.length - 1]!.value;
+          const crossed =
+            (prevBar.close <= prevE && live >= currE) ||
+            (prevBar.close >= prevE && live <= currE) ||
+            Math.abs(live - currE) / Math.max(1e-9, currE) <= 0.001;
+          if (crossed) {
+            hit = true;
+            msg = `${formatDisplaySymbol(symbol)} (${fmt(live, 2, ccy)}) intercepted EMA ${len} (${fmt(currE, 2, ccy)}) on ${activeTf.label}`;
+          }
+        }
+      }
+
+      if (hit) {
+        firedAlertsRef.current.add(a.id);
+        sendAndroidNotification(`Market Grid Alert · ${formatDisplaySymbol(symbol)}`, msg);
+      }
+    }
+  }, [q?.price, histQ.data, symbolAlerts, symbol, ccy, activeTf.label]);
 
   const quantAnalysis = useMemo(() => {
     const candles = histQ.data;
@@ -204,24 +269,55 @@ export default function SymbolScreen() {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 14, gap: 8, alignItems: "center" }}
           >
-            {RANGES.map((r) => (
-              <TermButton key={r} label={r} active={range === r} onPress={() => setRange(r)} />
+            {INTERVAL_CHIPS.map((item, idx) => (
+              <TermButton
+                key={item.label}
+                label={item.label}
+                active={tfIdx === idx}
+                onPress={() => setTfIdx(idx)}
+              />
             ))}
           </ScrollView>
         </View>
 
         <View style={styles.indicatorRow}>
+          <TermButton label={`EMA ${emaLen}`} active={emaOn} onPress={() => setEmaOn((v) => !v)} />
+          <TermButton
+            label="⚙ EMA"
+            active={showEmaSettings}
+            onPress={() => setShowEmaSettings((v) => !v)}
+          />
           <TermButton label="SMA 20" active={sma20} onPress={() => setSma20((v) => !v)} />
-          <TermButton label="EMA 50" active={ema50} onPress={() => setEma50((v) => !v)} />
           <TermButton label="VWAP" active={vwapOn} onPress={() => setVwapOn((v) => !v)} />
         </View>
+
+        {showEmaSettings && (
+          <View style={styles.emaSettingsStrip}>
+            <Text style={styles.dim}>EMA Length:</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+              {EMA_PRESETS.map((len) => (
+                <TermButton
+                  key={len}
+                  label={`${len}`}
+                  active={emaLen === len}
+                  onPress={() => {
+                    setEmaLen(len);
+                    setEmaOn(true);
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </View>
+        )}
 
         {histQ.data && histQ.data.length > 0 ? (
           <CandleChart
             candles={histQ.data}
             showSma20={sma20}
-            showEma50={ema50}
+            showEma={emaOn}
+            emaLength={emaLen}
             showVwap={vwapOn}
+            isIntraday={activeTf.intraday}
             currencySymbol={currencyPrefix(ccy) || "₹"}
           />
         ) : (
@@ -483,10 +579,33 @@ export default function SymbolScreen() {
                     </Text>
                   </Pressable>
 
-                  {/* Price Alerts for this ticker */}
-                  <SectionHeader title="Price Alerts" />
+                  {/* Price & EMA Intercept Alerts (Native Android Notifications) */}
+                  <SectionHeader title="Price & EMA Intercept Notifications" />
                   <Card>
-                    <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                      <Text style={styles.dim}>Android System Notifications</Text>
+                      <TermButton
+                        label="Allow & Test Alert"
+                        active
+                        onPress={async () => {
+                          const ok = await requestAndroidNotificationPermission();
+                          if (ok) {
+                            sendAndroidNotification(
+                              `Market Grid · ${formatDisplaySymbol(symbol)}`,
+                              `Android price & EMA ${emaLen} intercept alerts are enabled!`
+                            );
+                          } else {
+                            Alert.alert("Permission Disabled", "Enable Notifications for Market Grid in Android Settings.");
+                          }
+                        }}
+                      />
+                    </View>
+                    <View style={{ flexDirection: "row", gap: 6, marginBottom: 10, flexWrap: "wrap" }}>
+                      <TermButton
+                        label={`× EMA ${emaLen}`}
+                        active={alertCond === "EMA_CROSS"}
+                        onPress={() => setAlertCond("EMA_CROSS")}
+                      />
                       <TermButton
                         label="Above"
                         active={alertCond === "ABOVE"}
@@ -497,18 +616,39 @@ export default function SymbolScreen() {
                         active={alertCond === "BELOW"}
                         onPress={() => setAlertCond("BELOW")}
                       />
-                      <TextInput
-                        style={styles.alertInput}
-                        value={alertPrice}
-                        onChangeText={setAlertPrice}
-                        placeholder={q?.price ? q.price.toFixed(2) : "Target"}
-                        placeholderTextColor={C.textDim}
-                        keyboardType="numeric"
-                      />
+                    </View>
+                    <View style={{ flexDirection: "row", gap: 8, marginBottom: 10 }}>
+                      {alertCond !== "EMA_CROSS" ? (
+                        <TextInput
+                          style={styles.alertInput}
+                          value={alertPrice}
+                          onChangeText={setAlertPrice}
+                          placeholder={q?.price ? q.price.toFixed(2) : "Target price"}
+                          placeholderTextColor={C.textDim}
+                          keyboardType="numeric"
+                        />
+                      ) : (
+                        <View style={[styles.alertInput, { justifyContent: "center" }]}>
+                          <Text style={styles.dim}>
+                            Triggers when price touches/crosses EMA {emaLen} ({activeTf.label})
+                          </Text>
+                        </View>
+                      )}
                       <TermButton
-                        label="Add"
+                        label="+ Alert"
                         active
-                        onPress={() => {
+                        onPress={async () => {
+                          await requestAndroidNotificationPermission();
+                          if (alertCond === "EMA_CROSS") {
+                            addPriceAlert({
+                              symbol,
+                              condition: "EMA_CROSS",
+                              targetPrice: emaLen,
+                              emaLength: emaLen,
+                              note: `EMA ${emaLen} intercept (${activeTf.label})`,
+                            });
+                            return;
+                          }
                           const p = Number(alertPrice || q?.price || 0);
                           if (!Number.isFinite(p) || p <= 0) return;
                           addPriceAlert({ symbol, condition: alertCond, targetPrice: p });
@@ -517,22 +657,20 @@ export default function SymbolScreen() {
                       />
                     </View>
                     {symbolAlerts.length === 0 ? (
-                      <Text style={styles.dim}>No active price alerts for {formatDisplaySymbol(symbol)}.</Text>
+                      <Text style={styles.dim}>No active alerts for {formatDisplaySymbol(symbol)}.</Text>
                     ) : (
                       symbolAlerts.map((a) => {
-                        const live = q?.price ?? 0;
-                        const hit =
-                          live > 0 &&
-                          ((a.condition === "ABOVE" && live >= a.targetPrice) ||
-                            (a.condition === "BELOW" && live <= a.targetPrice));
+                        const hit = firedAlertsRef.current.has(a.id);
                         return (
                           <View key={a.id} style={[styles.statRow, styles.rowBorder, { paddingHorizontal: 0, alignItems: "center" }]}>
                             <Text style={styles.statVal}>
-                              {a.condition} {fmt(a.targetPrice, 2, ccy)}
+                              {a.condition === "EMA_CROSS"
+                                ? `Price × EMA ${a.emaLength ?? a.targetPrice}`
+                                : `${a.condition} ${fmt(a.targetPrice, 2, ccy)}`}
                             </Text>
                             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                              <Text style={[styles.simBadge, { color: hit ? C.up : C.textDim }]}>
-                                {hit ? "TRIGGERED" : "WATCHING"}
+                              <Text style={[styles.simBadge, { color: hit ? C.up : C.amber }]}>
+                                {hit ? "NOTIFIED" : "WATCHING"}
                               </Text>
                               <Pressable onPress={() => removePriceAlert(a.id)} hitSlop={8}>
                                 <Ionicons name="trash-outline" size={16} color={C.down} />
@@ -740,10 +878,21 @@ const styles = StyleSheet.create({
   },
   indicatorRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: C.panel,
+    borderBottomWidth: 1,
+    borderColor: C.border,
+  },
+  emaSettingsStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: C.panelElevated,
     borderBottomWidth: 1,
     borderColor: C.border,
   },

@@ -14,8 +14,10 @@ import {
 export type MobilePriceAlert = {
   id: string;
   symbol: string;
-  condition: "ABOVE" | "BELOW";
+  condition: "ABOVE" | "BELOW" | "EMA_CROSS";
   targetPrice: number;
+  emaLength?: number;
+  fired?: boolean;
   note?: string;
   createdAt: number;
 };

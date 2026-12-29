@@ -8,6 +8,7 @@ import FocusWorkspace from "./FocusWorkspace";
 import CommandPalette from "./CommandPalette";
 import OnboardingModal from "./OnboardingModal";
 import GuidedTour from "./GuidedTour";
+import AlertMonitor from "./AlertMonitor";
 import { GuestWarningBar, LoginPromptModal } from "./AuthGate";
 import { useTerminal } from "../store/terminal";
 
@@ -48,7 +49,7 @@ export default function Terminal() {
   }, [setCommandOpen, addWidget, enabledMarkets.crypto]);
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex flex-col h-screen w-full max-w-[100vw] overflow-hidden">
       <TopBar />
       <GuestWarningBar />
       <div className="flex flex-1 overflow-hidden">
@@ -69,6 +70,7 @@ export default function Terminal() {
       <OnboardingModal />
       <LoginPromptModal />
       <GuidedTour />
+      <AlertMonitor />
     </div>
   );
 }

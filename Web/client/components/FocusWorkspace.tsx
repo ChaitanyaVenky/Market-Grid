@@ -378,7 +378,7 @@ export default function FocusWorkspace() {
 
         {/* Slide-Out Pro Tool Drawer */}
         {rightDrawer && (
-          <aside className="w-[360px] xl:w-[390px] bg-[var(--panel)] border-l border-[var(--border)] flex flex-col shrink-0 min-h-0">
+          <aside className="w-[340px] xl:w-[376px] bg-[var(--panel)] border-l border-[var(--border)] flex flex-col shrink-0 min-h-0 overflow-hidden">
             <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[var(--border)] shrink-0">
               <span className="font-display font-bold text-[13px] text-[var(--text)] truncate">
                 {DRAWER_TITLES[rightDrawer]}
@@ -394,7 +394,7 @@ export default function FocusWorkspace() {
               </button>
             </div>
 
-            <div className="flex-1 overflow-auto min-h-0">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden min-h-0">
               <WidgetErrorBoundary name={DRAWER_TITLES[rightDrawer]}>
                 {rightDrawer === "tradelab" && <TradeLabWidget />}
                 {rightDrawer === "watchlist" && (

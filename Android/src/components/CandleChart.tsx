@@ -8,36 +8,42 @@ const C = TERMINAL_THEME.colors;
 type Props = {
   candles: Candle[];
   showSma20?: boolean;
-  showEma50?: boolean;
+  showEma?: boolean;
+  emaLength?: number;
   showVwap?: boolean;
+  isIntraday?: boolean;
   height?: number;
   currencySymbol?: string;
 };
 
 /**
  * 100% offline, zero-CDN, HiDPI HTML5 Canvas candlestick chart with volume,
- * SMA/EMA/VWAP overlays, and interactive touch crosshair OHLC legend.
- * Never depends on external scripts (unpkg/jsdelivr), so charts load instantly.
+ * configurable EMA/SMA/VWAP overlays, 2-finger pinch-zoom, horizontal pan,
+ * and interactive touch crosshair OHLC legend.
  */
 export function CandleChart({
   candles,
   showSma20 = true,
-  showEma50 = false,
+  showEma = true,
+  emaLength = 20,
   showVwap = false,
-  height = 280,
+  isIntraday = true,
+  height = 290,
   currencySymbol = "₹",
 }: Props) {
   const html = useMemo(() => {
-    const visible = candles.slice(-90);
-    const smaData = showSma20 ? sma(candles, 20) : [];
-    const emaData = showEma50 ? ema(candles, 50) : [];
-    const vwapData = showVwap ? vwap(candles) : [];
+    const all = candles.slice(-420);
+    const smaData = showSma20 ? sma(all, 20) : [];
+    const emaData = showEma ? ema(all, Math.max(2, emaLength)) : [];
+    const vwapData = showVwap ? vwap(all) : [];
 
     const payload = JSON.stringify({
-      candles: visible,
+      candles: all,
       sma: smaData,
       ema: emaData,
+      emaLen: emaLength,
       vwap: vwapData,
+      intraday: isIntraday,
       ccy: currencySymbol,
       colors: {
         bg: C.panel,
@@ -64,20 +70,38 @@ export function CandleChart({
     font-size: 10px; color: ${C.textSecondary}; font-family: monospace;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
   }
+  #zoombar {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 3;
+    display: flex; gap: 4px; background: rgba(14,18,27,0.88); border: 1px solid ${C.border};
+    border-radius: 999px; padding: 2px 6px;
+  }
+  #zoombar button {
+    background: transparent; border: 0; color: ${C.textSecondary}; font-size: 11px;
+    font-family: monospace; padding: 2px 7px; border-radius: 999px;
+  }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 </style>
 </head>
 <body>
 <div id="legend"></div>
+<div id="zoombar">
+  <button id="zout">−</button>
+  <button id="zin">+</button>
+  <button id="zrst">Reset</button>
+</div>
 <canvas id="c"></canvas>
 <script>
 (function() {
   const DATA = ${payload};
-  const candles = DATA.candles || [];
+  const allCandles = DATA.candles || [];
   const canvas = document.getElementById('c');
   const legend = document.getElementById('legend');
   const ctx = canvas.getContext('2d');
-  let activeIdx = candles.length - 1;
+
+  let visibleCount = Math.min(allCandles.length, 80);
+  let endOffset = 0; // bars from right
+  let priceStretch = 1.0;
+  let hoverLocalIdx = null;
 
   const mapByTime = (arr) => {
     const m = new Map();
@@ -88,8 +112,17 @@ export function CandleChart({
   const emaMap = mapByTime(DATA.ema);
   const vwapMap = mapByTime(DATA.vwap);
 
+  function getSlice() {
+    const end = Math.max(10, allCandles.length - Math.round(endOffset));
+    const start = Math.max(0, end - Math.round(visibleCount));
+    return allCandles.slice(start, end);
+  }
+
   function fmtDate(ts) {
     const d = new Date(ts * 1000);
+    if (DATA.intraday) {
+      return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
     return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
   }
   function fmtPrice(v) {
@@ -97,20 +130,23 @@ export function CandleChart({
     return DATA.ccy + (Math.abs(v) >= 1000 ? v.toFixed(1) : v.toFixed(2));
   }
 
-  function updateLegend(idx) {
+  function updateLegend(candles, idx) {
     const c = candles[idx];
     if (!c) return;
     const isUp = c.close >= c.open;
     const col = isUp ? DATA.colors.up : DATA.colors.down;
+    const ev = emaMap.get(c.time);
+    const emaTxt = ev != null ? ' <span style="color:' + DATA.colors.blue + '">EMA' + DATA.emaLen + ' ' + fmtPrice(ev) + '</span>' : '';
     legend.innerHTML =
       '<span style="color:#94A3B8">' + fmtDate(c.time) + '</span> ' +
       'O <b style="color:' + col + '">' + fmtPrice(c.open) + '</b> ' +
       'H <b style="color:' + col + '">' + fmtPrice(c.high) + '</b> ' +
       'L <b style="color:' + col + '">' + fmtPrice(c.low) + '</b> ' +
-      'C <b style="color:' + col + '">' + fmtPrice(c.close) + '</b>';
+      'C <b style="color:' + col + '">' + fmtPrice(c.close) + '</b>' + emaTxt;
   }
 
-  function draw(hoverIdx) {
+  function draw() {
+    const candles = getSlice();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = window.innerWidth;
     const H = window.innerHeight;
@@ -122,7 +158,7 @@ export function CandleChart({
     ctx.fillRect(0, 0, W, H);
     if (!candles.length) return;
 
-    const padL = 8, padR = 58, padT = 26, padB = 22;
+    const padL = 8, padR = 60, padT = 24, padB = 22;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const priceH = plotH * 0.78;
@@ -135,14 +171,14 @@ export function CandleChart({
       if (c.high > maxP) maxP = c.high;
       if (c.volume > maxV) maxV = c.volume;
     }
-    const rangeP = (maxP - minP) || 1;
-    minP -= rangeP * 0.05;
-    maxP += rangeP * 0.05;
+    const midP = (minP + maxP) / 2;
+    const halfSpan = (((maxP - minP) || 1) * 0.55) * priceStretch;
+    minP = midP - halfSpan;
+    maxP = midP + halfSpan;
 
     const xOf = (i) => padL + ((i + 0.5) / candles.length) * plotW;
     const yOf = (p) => padT + (1 - (p - minP) / (maxP - minP)) * priceH;
 
-    // Horizontal grid & price labels
     ctx.strokeStyle = DATA.colors.grid;
     ctx.lineWidth = 1;
     ctx.fillStyle = DATA.colors.text;
@@ -155,33 +191,26 @@ export function CandleChart({
       ctx.fillText(fmtPrice(val), W - padR + 4, y + 3);
     }
 
-    // X-axis date ticks
     ctx.textAlign = 'center';
     const stepIdx = Math.max(1, Math.floor(candles.length / 4));
     for (let i = 0; i < candles.length; i += stepIdx) {
-      const x = xOf(i);
-      ctx.fillText(fmtDate(candles[i].time), x, H - 6);
+      ctx.fillText(fmtDate(candles[i].time), xOf(i), H - 6);
     }
 
-    // Volume bars
-    const barW = Math.max(1.5, Math.min(7, (plotW / candles.length) * 0.65));
-    for (let i = 0; i < candles.length; i++) {
-      const c = candles[i];
-      if (!maxV || !c.volume) continue;
-      const h = (c.volume / maxV) * volH;
-      const x = xOf(i);
-      ctx.fillStyle = c.close >= c.open ? 'rgba(0,208,156,0.28)' : 'rgba(255,77,94,0.28)';
-      ctx.fillRect(x - barW / 2, volTop + volH - h, barW, h);
-    }
-
-    // Candlesticks
+    const barW = Math.max(1.5, Math.min(12, (plotW / candles.length) * 0.66));
     for (let i = 0; i < candles.length; i++) {
       const c = candles[i];
       const x = xOf(i);
       const isUp = c.close >= c.open;
       const col = isUp ? DATA.colors.up : DATA.colors.down;
+
+      if (maxV > 0) {
+        const vh = (c.volume / maxV) * volH;
+        ctx.fillStyle = isUp ? 'rgba(16,185,129,0.22)' : 'rgba(239,68,68,0.22)';
+        ctx.fillRect(x - barW / 2, volTop + (volH - vh), barW, vh);
+      }
+
       ctx.strokeStyle = col;
-      ctx.fillStyle = col;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, yOf(c.high));
@@ -191,15 +220,15 @@ export function CandleChart({
       const yOpen = yOf(c.open);
       const yClose = yOf(c.close);
       const top = Math.min(yOpen, yClose);
-      const bodyH = Math.max(1.5, Math.abs(yClose - yOpen));
-      ctx.fillRect(x - barW / 2, top, barW, bodyH);
+      const bh = Math.max(1.2, Math.abs(yClose - yOpen));
+      ctx.fillStyle = col;
+      ctx.fillRect(x - barW / 2, top, barW, bh);
     }
 
-    // Overlay lines (SMA, EMA, VWAP)
     function drawOverlay(map, color) {
       if (!map.size) return;
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       let started = false;
       for (let i = 0; i < candles.length; i++) {
@@ -215,7 +244,6 @@ export function CandleChart({
     drawOverlay(emaMap, DATA.colors.blue);
     drawOverlay(vwapMap, DATA.colors.purple);
 
-    // Last price dashed line
     const last = candles[candles.length - 1];
     if (last) {
       const yLast = yOf(last.close);
@@ -226,43 +254,91 @@ export function CandleChart({
       ctx.restore();
     }
 
-    // Touch crosshair
-    if (hoverIdx != null && hoverIdx >= 0 && hoverIdx < candles.length) {
-      const c = candles[hoverIdx];
-      const cx = xOf(hoverIdx);
+    if (hoverLocalIdx != null && hoverLocalIdx >= 0 && hoverLocalIdx < candles.length) {
+      const c = candles[hoverLocalIdx];
+      const cx = xOf(hoverLocalIdx);
       const cy = yOf(c.close);
       ctx.save();
       ctx.setLineDash([2, 3]);
-      ctx.strokeStyle = 'rgba(245,166,35,0.65)';
+      ctx.strokeStyle = 'rgba(20,184,166,0.75)';
       ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, H - padB); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(padL, cy); ctx.lineTo(W - padR, cy); ctx.stroke();
       ctx.restore();
     }
-    updateLegend(hoverIdx != null ? hoverIdx : candles.length - 1);
+    updateLegend(candles, hoverLocalIdx != null ? hoverLocalIdx : candles.length - 1);
   }
 
-  function idxFromX(clientX) {
-    const padL = 8, padR = 58;
-    const plotW = Math.max(1, window.innerWidth - padL - padR);
-    const ratio = (clientX - padL) / plotW;
-    return Math.max(0, Math.min(candles.length - 1, Math.floor(ratio * candles.length)));
-  }
+  let pinchDist = null;
+  let dragStartX = null;
+  let dragStartOffset = 0;
+  let axisDragStartY = null;
+  let axisStartStretch = 1.0;
 
   canvas.addEventListener('touchstart', (e) => {
-    if (e.touches[0]) { activeIdx = idxFromX(e.touches[0].clientX); draw(activeIdx); }
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchDist = Math.hypot(dx, dy);
+    } else if (e.touches.length === 1) {
+      const tx = e.touches[0].clientX;
+      if (tx > window.innerWidth - 62) {
+        axisDragStartY = e.touches[0].clientY;
+        axisStartStretch = priceStretch;
+      } else {
+        dragStartX = tx;
+        dragStartOffset = endOffset;
+        const candles = getSlice();
+        const plotW = Math.max(1, window.innerWidth - 68);
+        hoverLocalIdx = Math.max(0, Math.min(candles.length - 1, Math.floor(((tx - 8) / plotW) * candles.length)));
+        draw();
+      }
+    }
   }, { passive: true });
-  canvas.addEventListener('touchmove', (e) => {
-    if (e.touches[0]) { activeIdx = idxFromX(e.touches[0].clientX); draw(activeIdx); }
-  }, { passive: true });
-  canvas.addEventListener('touchend', () => draw(null), { passive: true });
 
-  window.addEventListener('resize', () => draw(null));
-  draw(null);
+  canvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length === 2 && pinchDist) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const d = Math.hypot(dx, dy);
+      if (d > 10) {
+        const scale = pinchDist / d;
+        visibleCount = Math.max(16, Math.min(allCandles.length, visibleCount * scale));
+        pinchDist = d;
+        draw();
+      }
+    } else if (e.touches.length === 1) {
+      if (axisDragStartY !== null) {
+        const dy = e.touches[0].clientY - axisDragStartY;
+        priceStretch = Math.max(0.35, Math.min(3.0, axisStartStretch * (1 + dy / 180)));
+        draw();
+      } else if (dragStartX !== null) {
+        const dx = e.touches[0].clientX - dragStartX;
+        const barsPerPx = visibleCount / Math.max(1, window.innerWidth - 68);
+        endOffset = Math.max(0, Math.min(Math.max(0, allCandles.length - 16), dragStartOffset + dx * barsPerPx));
+        draw();
+      }
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('touchend', () => {
+    pinchDist = null;
+    dragStartX = null;
+    axisDragStartY = null;
+    hoverLocalIdx = null;
+    draw();
+  }, { passive: true });
+
+  document.getElementById('zin').onclick = () => { visibleCount = Math.max(16, visibleCount * 0.72); draw(); };
+  document.getElementById('zout').onclick = () => { visibleCount = Math.min(allCandles.length, visibleCount * 1.35); draw(); };
+  document.getElementById('zrst').onclick = () => { visibleCount = Math.min(allCandles.length, 80); endOffset = 0; priceStretch = 1.0; draw(); };
+
+  window.addEventListener('resize', draw);
+  draw();
 })();
 </script>
 </body>
 </html>`;
-  }, [candles, showSma20, showEma50, showVwap, currencySymbol]);
+  }, [candles, showSma20, showEma, emaLength, showVwap, isIntraday, currencySymbol]);
 
   return (
     <View style={[styles.wrap, { height }]}>

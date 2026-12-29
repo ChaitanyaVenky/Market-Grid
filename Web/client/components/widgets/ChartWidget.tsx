@@ -9,19 +9,26 @@ import {
   HistogramSeries,
   AreaSeries,
   BarSeries,
+  PriceScaleMode,
+  LineStyle,
   type IChartApi,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { apiGet, fmt, fmtBig, type Candle, type Quote } from "../../lib/api";
-import { sma, ema, vwap, rsi, macd, bollinger, type Point } from "../../lib/indicators";
+import { vwap, macd, type Point } from "../../lib/indicators";
 import {
   atrSeries,
   cci,
+  computeConfigurableBollinger,
+  computeConfigurableMa,
+  computeConfigurableRsi,
   computeLevelOverlays,
   cvd,
+  DEFAULT_TF_VISIBILITY,
   donchian,
-  hma,
+  hexWithOpacity,
   ichimoku,
+  isVisibleOnInterval,
   keltner,
   mfi,
   obv,
@@ -29,11 +36,56 @@ import {
   stochRsi,
   supertrend,
   vwapBands,
+  type IndicatorConfig,
+  type LinePattern,
 } from "../../lib/proIndicators";
-import { toHeikinAshi, analyzeKeyLevels } from "@openterminal/shared";
-import { useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
+import { toHeikinAshi, analyzeKeyLevels, formatDisplaySymbol, getNSEMarketState, isIndianSymbol } from "@openterminal/shared";
+import { useTerminal, useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
+import IndicatorSettingsModal from "./IndicatorSettingsModal";
 
-const RANGES = ["1D", "5D", "1M", "6M", "YTD", "1Y", "5Y", "MAX"] as const;
+const PINNED_INTERVALS = ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W"] as const;
+const ALL_INTERVAL_GROUPS: Array<{ label: string; items: Array<{ id: string; name: string }> }> = [
+  { label: "Seconds (Crypto Live)", items: [{ id: "1s", name: "1 second" }] },
+  {
+    label: "Minutes",
+    items: [
+      { id: "1m", name: "1 minute" },
+      { id: "3m", name: "3 minutes" },
+      { id: "5m", name: "5 minutes" },
+      { id: "15m", name: "15 minutes" },
+      { id: "30m", name: "30 minutes" },
+    ],
+  },
+  {
+    label: "Hours",
+    items: [
+      { id: "1h", name: "1 hour" },
+      { id: "2h", name: "2 hours" },
+      { id: "4h", name: "4 hours" },
+    ],
+  },
+  {
+    label: "Days & Weeks",
+    items: [
+      { id: "1D", name: "1 day" },
+      { id: "1W", name: "1 week" },
+      { id: "1M", name: "1 month" },
+    ],
+  },
+];
+
+const RANGE_PRESETS: Array<{ label: string; range: string; defaultInterval: string }> = [
+  { label: "1D", range: "1D", defaultInterval: "5m" },
+  { label: "5D", range: "5D", defaultInterval: "15m" },
+  { label: "1M", range: "1M", defaultInterval: "1h" },
+  { label: "3M", range: "3M", defaultInterval: "4h" },
+  { label: "6M", range: "6M", defaultInterval: "1D" },
+  { label: "YTD", range: "YTD", defaultInterval: "1D" },
+  { label: "1Y", range: "1Y", defaultInterval: "1D" },
+  { label: "5Y", range: "5Y", defaultInterval: "1W" },
+  { label: "ALL", range: "ALL", defaultInterval: "1M" },
+];
+
 const CHART_TYPES = ["candles", "heikinAshi", "hollow", "bars", "line", "area"] as const;
 const CHART_TYPE_LABELS: Record<(typeof CHART_TYPES)[number], string> = {
   candles: "Candles",
@@ -44,49 +96,90 @@ const CHART_TYPE_LABELS: Record<(typeof CHART_TYPES)[number], string> = {
   area: "Area",
 };
 
-type IndicatorId =
-  | "SMA20" | "SMA50" | "SMA200" | "EMA9" | "EMA20" | "EMA50" | "HMA20"
-  | "SUPERTREND" | "PSAR" | "ICHIMOKU"
-  | "BOLL" | "KELTNER" | "DONCHIAN" | "ATR"
-  | "VWAP" | "VWAP_BANDS" | "OBV" | "MFI" | "CVD"
-  | "RSI" | "STOCH_RSI" | "MACD" | "CCI"
-  | "SR" | "FVG" | "PDH_PDL" | "PIVOTS" | "FIB";
+type ChartType = (typeof CHART_TYPES)[number];
 
-const INDICATOR_CATALOG: Array<{ id: IndicatorId; label: string; category: string; desc: string; color: string }> = [
-  { id: "SMA20", label: "SMA 20", category: "Moving Averages", desc: "20-bar Simple Moving Average", color: "#14B8A6" },
-  { id: "SMA50", label: "SMA 50", category: "Moving Averages", desc: "50-bar Simple Moving Average", color: "#F59E0B" },
-  { id: "SMA200", label: "SMA 200", category: "Moving Averages", desc: "200-bar Long-Term Trend MA", color: "#A78BFA" },
-  { id: "EMA9", label: "EMA 9", category: "Moving Averages", desc: "Fast 9-bar Exponential MA", color: "#34D399" },
-  { id: "EMA20", label: "EMA 20", category: "Moving Averages", desc: "20-bar Exponential MA", color: "#38BDF8" },
-  { id: "EMA50", label: "EMA 50", category: "Moving Averages", desc: "50-bar Institutional Trend EMA", color: "#FB923C" },
-  { id: "HMA20", label: "Hull MA 20", category: "Moving Averages", desc: "Low-lag Hull Moving Average", color: "#F472B6" },
-  { id: "SUPERTREND", label: "SuperTrend", category: "Trend", desc: "ATR adaptive trend trailing stop", color: "#10B981" },
-  { id: "PSAR", label: "Parabolic SAR", category: "Trend", desc: "Stop-and-reverse trend dots", color: "#FBBF24" },
-  { id: "ICHIMOKU", label: "Ichimoku Cloud", category: "Trend", desc: "Tenkan, Kijun & Cloud spans", color: "#60A5FA" },
-  { id: "BOLL", label: "Bollinger Bands", category: "Volatility", desc: "20-bar ±2σ volatility envelope", color: "#818CF8" },
-  { id: "KELTNER", label: "Keltner Channels", category: "Volatility", desc: "EMA20 ± 1.5×ATR volatility channels", color: "#2DD4BF" },
-  { id: "DONCHIAN", label: "Donchian Channels", category: "Volatility", desc: "20-bar breakout high/low bands", color: "#C084FC" },
-  { id: "ATR", label: "ATR (14)", category: "Volatility", desc: "Average True Range volatility pane", color: "#F59E0B" },
-  { id: "VWAP", label: "VWAP", category: "Volume", desc: "Volume Weighted Average Price", color: "#10B981" },
-  { id: "VWAP_BANDS", label: "VWAP Bands (±1σ)", category: "Volume", desc: "VWAP with upper/lower std dev", color: "#22D3EE" },
-  { id: "OBV", label: "OBV", category: "Volume", desc: "On-Balance Volume flow pane", color: "#38BDF8" },
-  { id: "MFI", label: "MFI (14)", category: "Volume", desc: "Money Flow Index (volume RSI)", color: "#A78BFA" },
-  { id: "CVD", label: "Volume Delta (CVD)", category: "Volume", desc: "Cumulative buy vs sell pressure", color: "#14B8A6" },
-  { id: "RSI", label: "RSI (14)", category: "Oscillators", desc: "Relative Strength Index (30/70)", color: "#14B8A6" },
-  { id: "STOCH_RSI", label: "Stochastic RSI", category: "Oscillators", desc: "Fast overbought/oversold momentum", color: "#F472B6" },
-  { id: "MACD", label: "MACD", category: "Oscillators", desc: "MACD line, Signal & Histogram", color: "#38BDF8" },
-  { id: "CCI", label: "CCI (20)", category: "Oscillators", desc: "Commodity Channel Index", color: "#FBBF24" },
-  { id: "SR", label: "Auto S/R", category: "Smart Money & Levels", desc: "20-bar Support & Resistance lines", color: "#F59E0B" },
-  { id: "PDH_PDL", label: "PDH / PDL (2-Line)", category: "Smart Money & Levels", desc: "Prev Day High & Low strategy lines", color: "#FB7185" },
-  { id: "FVG", label: "Fair Value Gaps", category: "Smart Money & Levels", desc: "3-candle Smart Money FVG zones", color: "#22D3EE" },
-  { id: "PIVOTS", label: "Pivot Points", category: "Smart Money & Levels", desc: "Classic Pivot P, R1, S1 levels", color: "#A78BFA" },
-  { id: "FIB", label: "Auto Fibonacci", category: "Smart Money & Levels", desc: "0.382 / 0.5 / 0.618 retracements", color: "#FBBF24" },
+type CatalogItem = {
+  id: string;
+  baseType: string;
+  label: string;
+  category: string;
+  desc: string;
+  color: string;
+  defaultLength: number;
+};
+
+const INDICATOR_CATALOG: CatalogItem[] = [
+  { id: "EMA20", baseType: "EMA", label: "EMA (Configurable)", category: "Moving Averages", desc: "Exponential MA — click ⚙ for length/source/style", color: "#38BDF8", defaultLength: 20 },
+  { id: "EMA9", baseType: "EMA", label: "EMA 9", category: "Moving Averages", desc: "Fast 9-bar Scalping EMA", color: "#34D399", defaultLength: 9 },
+  { id: "EMA50", baseType: "EMA", label: "EMA 50", category: "Moving Averages", desc: "50-bar Institutional Trend EMA", color: "#FB923C", defaultLength: 50 },
+  { id: "EMA200", baseType: "EMA", label: "EMA 200", category: "Moving Averages", desc: "200-bar Major Trend Baseline EMA", color: "#E879F9", defaultLength: 200 },
+  { id: "SMA20", baseType: "SMA", label: "SMA 20", category: "Moving Averages", desc: "20-bar Simple Moving Average", color: "#14B8A6", defaultLength: 20 },
+  { id: "SMA50", baseType: "SMA", label: "SMA 50", category: "Moving Averages", desc: "50-bar Simple Moving Average", color: "#F59E0B", defaultLength: 50 },
+  { id: "SMA200", baseType: "SMA", label: "SMA 200", category: "Moving Averages", desc: "200-bar Long-Term Trend SMA", color: "#A78BFA", defaultLength: 200 },
+  { id: "HMA20", baseType: "HMA", label: "Hull MA 20", category: "Moving Averages", desc: "Low-lag Hull Moving Average", color: "#F472B6", defaultLength: 20 },
+  { id: "SUPERTREND", baseType: "SUPERTREND", label: "SuperTrend", category: "Trend", desc: "ATR adaptive trend trailing stop", color: "#10B981", defaultLength: 10 },
+  { id: "PSAR", baseType: "PSAR", label: "Parabolic SAR", category: "Trend", desc: "Stop-and-reverse trend dots", color: "#FBBF24", defaultLength: 14 },
+  { id: "ICHIMOKU", baseType: "ICHIMOKU", label: "Ichimoku Cloud", category: "Trend", desc: "Tenkan, Kijun & Cloud spans", color: "#60A5FA", defaultLength: 9 },
+  { id: "BOLL", baseType: "BOLL", label: "Bollinger Bands", category: "Volatility", desc: "Configurable ±StdDev envelope", color: "#818CF8", defaultLength: 20 },
+  { id: "KELTNER", baseType: "KELTNER", label: "Keltner Channels", category: "Volatility", desc: "EMA ± 1.5×ATR volatility channels", color: "#2DD4BF", defaultLength: 20 },
+  { id: "DONCHIAN", baseType: "DONCHIAN", label: "Donchian Channels", category: "Volatility", desc: "20-bar breakout high/low bands", color: "#C084FC", defaultLength: 20 },
+  { id: "ATR", baseType: "ATR", label: "ATR (14)", category: "Volatility", desc: "Average True Range volatility pane", color: "#F59E0B", defaultLength: 14 },
+  { id: "VWAP", baseType: "VWAP", label: "VWAP", category: "Volume", desc: "Volume Weighted Average Price", color: "#10B981", defaultLength: 14 },
+  { id: "VWAP_BANDS", baseType: "VWAP_BANDS", label: "VWAP Bands (±1σ)", category: "Volume", desc: "VWAP with upper/lower std dev", color: "#22D3EE", defaultLength: 14 },
+  { id: "OBV", baseType: "OBV", label: "OBV", category: "Volume", desc: "On-Balance Volume flow pane", color: "#38BDF8", defaultLength: 14 },
+  { id: "MFI", baseType: "MFI", label: "MFI (14)", category: "Volume", desc: "Money Flow Index (volume RSI)", color: "#A78BFA", defaultLength: 14 },
+  { id: "CVD", baseType: "CVD", label: "Volume Delta (CVD)", category: "Volume", desc: "Cumulative buy vs sell pressure", color: "#14B8A6", defaultLength: 14 },
+  { id: "RSI", baseType: "RSI", label: "RSI", category: "Oscillators", desc: "Relative Strength Index (configurable)", color: "#14B8A6", defaultLength: 14 },
+  { id: "STOCH_RSI", baseType: "STOCH_RSI", label: "Stochastic RSI", category: "Oscillators", desc: "Fast overbought/oversold momentum", color: "#F472B6", defaultLength: 14 },
+  { id: "MACD", baseType: "MACD", label: "MACD", category: "Oscillators", desc: "MACD line, Signal & Histogram", color: "#38BDF8", defaultLength: 12 },
+  { id: "CCI", baseType: "CCI", label: "CCI (20)", category: "Oscillators", desc: "Commodity Channel Index", color: "#FBBF24", defaultLength: 20 },
+  { id: "SR", baseType: "SR", label: "Auto S/R", category: "Smart Money & Levels", desc: "20-bar Support & Resistance lines", color: "#F59E0B", defaultLength: 20 },
+  { id: "PDH_PDL", baseType: "PDH_PDL", label: "PDH / PDL (2-Line)", category: "Smart Money & Levels", desc: "Prev Day High & Low strategy lines", color: "#FB7185", defaultLength: 1 },
+  { id: "FVG", baseType: "FVG", label: "Fair Value Gaps", category: "Smart Money & Levels", desc: "3-candle Smart Money FVG zones", color: "#22D3EE", defaultLength: 3 },
+  { id: "PIVOTS", baseType: "PIVOTS", label: "Pivot Points", category: "Smart Money & Levels", desc: "Classic Pivot P, R1, S1 levels", color: "#A78BFA", defaultLength: 1 },
+  { id: "FIB", baseType: "FIB", label: "Auto Fibonacci", category: "Smart Money & Levels", desc: "0.382 / 0.5 / 0.618 retracements", color: "#FBBF24", defaultLength: 60 },
 ];
 
-const QUICK_CHIPS: IndicatorId[] = ["SMA20", "EMA50", "SUPERTREND", "VWAP", "SR", "PDH_PDL", "FVG", "RSI"];
+const QUICK_CHIPS = ["EMA20", "EMA50", "SUPERTREND", "VWAP", "SR", "PDH_PDL", "FVG", "RSI"] as const;
 
-type Range = (typeof RANGES)[number];
-type ChartType = (typeof CHART_TYPES)[number];
+function makeDefaultConfig(id: string): IndicatorConfig {
+  const item = INDICATOR_CATALOG.find((x) => x.id === id) ?? {
+    id,
+    baseType: id.startsWith("EMA") ? "EMA" : "SMA",
+    color: "#38BDF8",
+    defaultLength: Number(id.replace(/\D+/g, "")) || 20,
+  };
+  return {
+    instanceId: id,
+    baseType: item.baseType,
+    visible: true,
+    length: item.defaultLength,
+    source: "close",
+    smoothing: "None",
+    smoothingLength: 14,
+    stdDev: 2,
+    basisMa: "SMA",
+    mult: 3,
+    upperBand: 70,
+    lowerBand: 30,
+    color: item.color,
+    lineWidth: item.baseType === "EMA" || item.baseType === "VWAP" || item.baseType === "SUPERTREND" ? 2 : 1,
+    lineStyle: "solid",
+    opacity: 100,
+    showPriceLine: false,
+    showLastValue: false,
+    precision: "auto",
+    offset: 0,
+    showInLegend: true,
+    tfVisibility: { ...DEFAULT_TF_VISIBILITY },
+  };
+}
+
+function toLwLineStyle(pat: LinePattern): LineStyle {
+  if (pat === "dashed") return LineStyle.Dashed;
+  if (pat === "dotted") return LineStyle.Dotted;
+  return LineStyle.Solid;
+}
 
 const ts = (t: number) => t as UTCTimestamp;
 const toMap = (pts: Point[]) => new Map(pts.map((p) => [p.time, p.value]));
@@ -97,38 +190,142 @@ const CRYPTO_WS_MAP: Record<string, string> = {
   SOL: "solusdt", "SOL-USD": "solusdt", SOLUSDT: "solusdt",
   BNB: "bnbusdt", "BNB-USD": "bnbusdt", XRP: "xrpusdt", "XRP-USD": "xrpusdt",
   DOGE: "dogeusdt", "DOGE-USD": "dogeusdt", ADA: "adausdt", "ADA-USD": "adausdt",
+  AVAX: "avaxusdt", "AVAX-USD": "avaxusdt", LINK: "linkusdt", "LINK-USD": "linkusdt",
 };
+
+const INTERVAL_SECONDS: Record<string, number> = {
+  "1s": 1,
+  "1m": 60,
+  "3m": 180,
+  "5m": 300,
+  "15m": 900,
+  "30m": 1800,
+  "1h": 3600,
+  "2h": 7200,
+  "4h": 14400,
+  "1D": 86400,
+  "1W": 604800,
+  "1M": 2592000,
+};
+
+const CONFIG_STORAGE_KEY = "marketgrid_indicator_configs_v4";
+
+type DrawnHLine = { id: string; price: number; label: string };
+type MeasureBox = { p1: number; p2: number } | null;
 
 export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
   const symbol = useWidgetSymbol(widget);
-  const [range, setRange] = useState<Range>("6M");
+  const setRightDrawer = useTerminal((s) => s.setRightDrawer);
+  const viewMode = useTerminal((s) => s.viewMode);
+  const addWidget = useTerminal((s) => s.addWidget);
+
+  const [interval, setIntervalState] = useState<string>("5m");
+  const [range, setRange] = useState<string>("1D");
+  const [intervalsMenuOpen, setIntervalsMenuOpen] = useState(false);
   const [chartType, setChartType] = useState<ChartType>("candles");
-  const [active, setActive] = useState<Set<IndicatorId>>(new Set(["SMA20", "SR", "PDH_PDL"]));
+  const [active, setActive] = useState<Set<string>>(new Set(["EMA20", "SR", "PDH_PDL"]));
+  const [configs, setConfigs] = useState<Record<string, IndicatorConfig>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerSearch, setPickerSearch] = useState("");
   const [legend, setLegend] = useState<Candle | null>(null);
-  const [isLight, setIsLight] = useState(false);
-  const [liveStatus, setLiveStatus] = useState<"ws" | "poll" | "idle">("poll");
+  const [themeVersion, setThemeVersion] = useState(0);
+  const [liveStatus, setLiveStatus] = useState<"ws" | "poll">("poll");
   const [liveTickPrice, setLiveTickPrice] = useState<number | null>(null);
+  const [countdown, setCountdown] = useState<string>("");
+
+  useEffect(() => {
+    setLiveTickPrice(null);
+    setLegend(null);
+  }, [symbol]);
+
+  // Interactive scale & pan states
+  const [autoScale, setAutoScale] = useState(true);
+  const [scaleMode, setScaleMode] = useState<"normal" | "percent" | "log">("normal");
+  const [priceMarginFactor, setPriceMarginFactor] = useState(0.08);
+  const [isScrolledBack, setIsScrolledBack] = useState(false);
+
+  // Left Drawing Mini-Rail state
+  const [drawTool, setDrawTool] = useState<"cursor" | "hline" | "measure">("cursor");
+  const [drawnHLines, setDrawnHLines] = useState<DrawnHLine[]>([]);
+  const [measureAnchor, setMeasureAnchor] = useState<number | null>(null);
+  const [measureBox, setMeasureBox] = useState<MeasureBox>(null);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const mainSeriesRef = useRef<any>(null);
   const lastCandleRef = useRef<Candle | null>(null);
+  const crosshairPriceRef = useRef<number | null>(null);
+
+  // Hydrate persisted indicator settings (so user's custom EMA lengths/colors survive reloads & mode switches!)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.active && Array.isArray(parsed.active)) setActive(new Set(parsed.active));
+        if (parsed?.configs && typeof parsed.configs === "object") setConfigs(parsed.configs);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const persistIndicatorState = (nextActive: Set<string>, nextConfigs: Record<string, IndicatorConfig>) => {
+    try {
+      localStorage.setItem(
+        CONFIG_STORAGE_KEY,
+        JSON.stringify({ active: Array.from(nextActive), configs: nextConfigs })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  const getCfg = (id: string): IndicatorConfig => configs[id] ?? makeDefaultConfig(id);
 
   useEffect(() => {
-    const syncTheme = () => setIsLight(document.documentElement.classList.contains("light"));
-    syncTheme();
+    const syncTheme = () => setThemeVersion((v) => v + 1);
     window.addEventListener("mg-theme-change", syncTheme);
     return () => window.removeEventListener("mg-theme-change", syncTheme);
   }, []);
 
+  // Bar-close live countdown timer (ticks every second!)
+  useEffect(() => {
+    const sec = INTERVAL_SECONDS[interval] ?? 300;
+    if (sec >= 86400 || sec <= 1) {
+      setCountdown("");
+      return;
+    }
+    const update = () => {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const rem = sec - (nowSec % sec);
+      const hrs = Math.floor(rem / 3600);
+      const mins = Math.floor((rem % 3600) / 60);
+      const secs = rem % 60;
+      setCountdown(
+        hrs > 0
+          ? `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+          : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+      );
+    };
+    update();
+    const t = setInterval(update, 1000);
+    return () => clearInterval(t);
+  }, [interval]);
+
+  const isIntraday = !["1D", "1W", "1M"].includes(interval);
+
   const { data: candles, error } = useQuery({
-    queryKey: ["history", symbol, range],
-    queryFn: () => apiGet<Candle[]>(`/api/history/${encodeURIComponent(symbol)}?range=${range}`),
-    refetchInterval: range === "1D" ? 8_000 : 30_000,
+    queryKey: ["history", symbol, range, interval],
+    queryFn: () =>
+      apiGet<Candle[]>(
+        `/api/history/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`
+      ),
+    refetchInterval: interval === "1s" || interval === "1m" ? 6_000 : isIntraday ? 12_000 : 30_000,
   });
 
-  // Live 3-second quote sync so stocks & indices tick live on the chart
   const wsPair = CRYPTO_WS_MAP[symbol.toUpperCase()];
   const { data: liveQuote } = useQuery({
     queryKey: ["chart-live-quote", symbol],
@@ -137,16 +334,21 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     enabled: Boolean(symbol),
   });
 
-  // Direct Binance WebSocket for 1-second real-time crypto ticking (matching HeatCharting)
+  // Direct Binance WebSocket matched to active interval (1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 1d)
   useEffect(() => {
     if (!wsPair) {
       setLiveStatus("poll");
       return;
     }
+    const wsIvMap: Record<string, string> = {
+      "1s": "1s", "1m": "1m", "3m": "3m", "5m": "5m", "15m": "15m",
+      "30m": "30m", "1h": "1h", "2h": "2h", "4h": "4h", "1D": "1d", "1W": "1w", "1M": "1M",
+    };
+    const streamIv = wsIvMap[interval] ?? "1m";
     let closed = false;
     let ws: WebSocket | null = null;
     try {
-      ws = new WebSocket(`wss://stream.binance.com:9443/ws/${wsPair}@kline_1m`);
+      ws = new WebSocket(`wss://stream.binance.com:9443/ws/${wsPair}@kline_${streamIv}`);
       ws.onopen = () => { if (!closed) setLiveStatus("ws"); };
       ws.onmessage = (ev) => {
         if (closed) return;
@@ -155,18 +357,29 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           const k = msg?.k;
           if (!k) return;
           const liveClose = Number(k.c);
+          const barTime = Math.floor(Number(k.t) / 1000);
           if (!isFinite(liveClose) || liveClose <= 0) return;
           setLiveTickPrice(liveClose);
           const last = lastCandleRef.current;
           const series = mainSeriesRef.current;
           if (last && series) {
-            const updated: Candle = {
-              ...last,
-              close: liveClose,
-              high: Math.max(last.high, liveClose),
-              low: Math.min(last.low, liveClose),
-              volume: last.volume + (Number(k.v) || 0) * 0.01,
-            };
+            const isNewBar = barTime > last.time;
+            const updated: Candle = isNewBar
+              ? {
+                  time: barTime,
+                  open: Number(k.o) || liveClose,
+                  high: Number(k.h) || liveClose,
+                  low: Number(k.l) || liveClose,
+                  close: liveClose,
+                  volume: Number(k.v) || 0,
+                }
+              : {
+                  ...last,
+                  close: liveClose,
+                  high: Math.max(last.high, Number(k.h) || liveClose),
+                  low: Math.min(last.low, Number(k.l) || liveClose),
+                  volume: Number(k.v) || last.volume,
+                };
             lastCandleRef.current = updated;
             if (chartType === "line" || chartType === "area") {
               series.update({ time: ts(updated.time), value: updated.close });
@@ -182,7 +395,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
             setLegend(updated);
           }
         } catch {
-          // ignore malformed tick
+          // ignore
         }
       };
       ws.onerror = () => { if (!closed) setLiveStatus("poll"); };
@@ -193,9 +406,9 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       closed = true;
       try { ws?.close(); } catch { /* ignore */ }
     };
-  }, [wsPair, chartType]);
+  }, [wsPair, chartType, interval]);
 
-  // Apply 3-second polled quote updates to the latest candle for NSE/BSE/US stocks
+  // Live 3-second polled quote updates for NSE/BSE & US stocks
   useEffect(() => {
     if (wsPair || !liveQuote?.price || liveQuote.price <= 0) return;
     setLiveTickPrice(liveQuote.price);
@@ -223,7 +436,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       }
       setLegend(updated);
     } catch {
-      // chart may be rebuilding
+      // chart rebuilding
     }
   }, [liveQuote?.price, wsPair, chartType]);
 
@@ -245,63 +458,276 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     return computeLevelOverlays(candles);
   }, [candles, active]);
 
-  const indicatorData = useMemo(() => {
-    if (!candles || candles.length === 0) return null;
-    return {
-      SMA20: active.has("SMA20") ? sma(candles, 20) : null,
-      SMA50: active.has("SMA50") ? sma(candles, 50) : null,
-      SMA200: active.has("SMA200") ? sma(candles, 200) : null,
-      EMA9: active.has("EMA9") ? ema(candles, 9) : null,
-      EMA20: active.has("EMA20") ? ema(candles, 20) : null,
-      EMA50: active.has("EMA50") ? ema(candles, 50) : null,
-      HMA20: active.has("HMA20") ? hma(candles, 20) : null,
-      SUPERTREND: active.has("SUPERTREND") ? supertrend(candles, 10, 3) : null,
-      PSAR: active.has("PSAR") ? parabolicSar(candles) : null,
-      ICHIMOKU: active.has("ICHIMOKU") ? ichimoku(candles) : null,
-      VWAP: active.has("VWAP") ? vwap(candles) : null,
-      VWAP_BANDS: active.has("VWAP_BANDS") ? vwapBands(candles) : null,
-      BOLL: active.has("BOLL") ? bollinger(candles) : null,
-      KELTNER: active.has("KELTNER") ? keltner(candles) : null,
-      DONCHIAN: active.has("DONCHIAN") ? donchian(candles) : null,
-      RSI: active.has("RSI") ? rsi(candles) : null,
-      STOCH_RSI: active.has("STOCH_RSI") ? stochRsi(candles) : null,
-      MACD: active.has("MACD") ? macd(candles) : null,
-      CCI: active.has("CCI") ? cci(candles) : null,
-      ATR: active.has("ATR") ? atrSeries(candles) : null,
-      OBV: active.has("OBV") ? obv(candles) : null,
-      MFI: active.has("MFI") ? mfi(candles) : null,
-      CVD: active.has("CVD") ? cvd(candles) : null,
-    };
-  }, [candles, active]);
+  // Compute all active configurable indicators
+  const computedIndicators = useMemo(() => {
+    if (!candles || candles.length === 0) return [];
+    const results: Array<{
+      id: string;
+      cfg: IndicatorConfig;
+      label: string;
+      pane: "main" | "sub";
+      lines?: Array<{ pts: Point[]; color: string; width: 1 | 2 | 3 | 4; style: LinePattern }>;
+      coloredLine?: Array<Point & { dir: 1 | -1 }>;
+      histogram?: Array<{ time: number; value: number; color: string }>;
+      area?: { pts: Point[]; color: string };
+      refBands?: number[];
+      lastVal?: number;
+      map?: Map<number, number>;
+    }> = [];
 
-  const indicatorMaps = useMemo(() => {
-    const maps: Record<string, Map<number, number>> = {};
-    if (!indicatorData) return maps;
-    if (indicatorData.SMA20) maps.SMA20 = toMap(indicatorData.SMA20);
-    if (indicatorData.SMA50) maps.SMA50 = toMap(indicatorData.SMA50);
-    if (indicatorData.EMA50) maps.EMA50 = toMap(indicatorData.EMA50);
-    if (indicatorData.VWAP) maps.VWAP = toMap(indicatorData.VWAP);
-    if (indicatorData.RSI) maps.RSI = toMap(indicatorData.RSI);
-    if (indicatorData.SUPERTREND) maps.SUPERTREND = toMap(indicatorData.SUPERTREND);
-    return maps;
-  }, [indicatorData]);
+    for (const id of active) {
+      const cfg = configs[id] ?? makeDefaultConfig(id);
+      if (["SR", "FVG", "PDH_PDL", "PIVOTS", "FIB"].includes(cfg.baseType)) continue;
+      if (!isVisibleOnInterval(cfg.tfVisibility, interval)) continue;
 
-  const indicatorRows = useMemo(() => {
-    if (!legend) return [];
-    const t = legend.time;
-    const rows: Array<{ label: string; value: string; color: string }> = [];
-    for (const [key, label, color] of [
-      ["SMA20", "SMA20", "#14B8A6"],
-      ["EMA50", "EMA50", "#FB923C"],
-      ["SUPERTREND", "SuperTrend", "#10B981"],
-      ["VWAP", "VWAP", "#10B981"],
-      ["RSI", "RSI", "#14B8A6"],
-    ] as const) {
-      const v = indicatorMaps[key]?.get(t);
-      if (v !== undefined) rows.push({ label, value: fmt(v, key === "RSI" ? 1 : 2), color });
+      const drawCol = hexWithOpacity(cfg.color, cfg.opacity);
+
+      if (cfg.baseType === "EMA" || cfg.baseType === "SMA" || cfg.baseType === "HMA") {
+        const pts = computeConfigurableMa(candles, {
+          mode: cfg.baseType as "EMA" | "SMA" | "HMA",
+          length: cfg.length,
+          source: cfg.source,
+          smoothing: cfg.smoothing,
+          smoothingLength: cfg.smoothingLength,
+          offset: cfg.offset,
+        });
+        results.push({
+          id,
+          cfg,
+          label: `${cfg.baseType} ${cfg.length}${cfg.source !== "close" ? ` (${cfg.source})` : ""}`,
+          pane: "main",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "SUPERTREND") {
+        const pts = supertrend(candles, cfg.length, cfg.mult ?? 3);
+        results.push({
+          id,
+          cfg,
+          label: `SuperTrend (${cfg.length}, ${cfg.mult ?? 3})`,
+          pane: "main",
+          coloredLine: pts,
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "PSAR") {
+        const pts = parabolicSar(candles);
+        results.push({
+          id,
+          cfg,
+          label: "Parabolic SAR",
+          pane: "main",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: "dotted" }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "ICHIMOKU") {
+        const ic = ichimoku(candles);
+        results.push({
+          id,
+          cfg,
+          label: "Ichimoku Cloud",
+          pane: "main",
+          lines: [
+            { pts: ic.tenkan, color: "#38BDF8", width: 1, style: "solid" },
+            { pts: ic.kijun, color: "#F43F5E", width: 1, style: "solid" },
+            { pts: ic.spanA, color: "rgba(16, 185, 129, 0.55)", width: 1, style: "dashed" },
+            { pts: ic.spanB, color: "rgba(239, 68, 68, 0.55)", width: 1, style: "dashed" },
+          ],
+          lastVal: ic.tenkan[ic.tenkan.length - 1]?.value,
+          map: toMap(ic.tenkan),
+        });
+      } else if (cfg.baseType === "VWAP") {
+        const pts = vwap(candles);
+        results.push({
+          id,
+          cfg,
+          label: "VWAP",
+          pane: "main",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "VWAP_BANDS") {
+        const vb = vwapBands(candles);
+        results.push({
+          id,
+          cfg,
+          label: "VWAP ±1σ",
+          pane: "main",
+          lines: [
+            { pts: vb.vwap, color: drawCol, width: 2, style: cfg.lineStyle },
+            { pts: vb.upper, color: hexWithOpacity(cfg.color, 48), width: 1, style: "dashed" },
+            { pts: vb.lower, color: hexWithOpacity(cfg.color, 48), width: 1, style: "dashed" },
+          ],
+          lastVal: vb.vwap[vb.vwap.length - 1]?.value,
+          map: toMap(vb.vwap),
+        });
+      } else if (cfg.baseType === "BOLL") {
+        const b = computeConfigurableBollinger(candles, {
+          length: cfg.length,
+          stdDev: cfg.stdDev ?? 2,
+          source: cfg.source,
+          basisMa: cfg.basisMa ?? "SMA",
+          offset: cfg.offset,
+        });
+        results.push({
+          id,
+          cfg,
+          label: `BB (${cfg.length}, ${cfg.stdDev ?? 2})`,
+          pane: "main",
+          lines: [
+            { pts: b.middle, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+            { pts: b.upper, color: hexWithOpacity(cfg.color, 58), width: 1, style: "dashed" },
+            { pts: b.lower, color: hexWithOpacity(cfg.color, 58), width: 1, style: "dashed" },
+          ],
+          lastVal: b.middle[b.middle.length - 1]?.value,
+          map: toMap(b.middle),
+        });
+      } else if (cfg.baseType === "KELTNER") {
+        const k = keltner(candles, cfg.length, cfg.mult ?? 1.5);
+        results.push({
+          id,
+          cfg,
+          label: `Keltner (${cfg.length})`,
+          pane: "main",
+          lines: [
+            { pts: k.middle, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+            { pts: k.upper, color: hexWithOpacity(cfg.color, 55), width: 1, style: "dashed" },
+            { pts: k.lower, color: hexWithOpacity(cfg.color, 55), width: 1, style: "dashed" },
+          ],
+          lastVal: k.middle[k.middle.length - 1]?.value,
+          map: toMap(k.middle),
+        });
+      } else if (cfg.baseType === "DONCHIAN") {
+        const d = donchian(candles, cfg.length);
+        results.push({
+          id,
+          cfg,
+          label: `Donchian (${cfg.length})`,
+          pane: "main",
+          lines: [
+            { pts: d.upper, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+            { pts: d.middle, color: hexWithOpacity(cfg.color, 38), width: 1, style: "dotted" },
+            { pts: d.lower, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+          ],
+          lastVal: d.middle[d.middle.length - 1]?.value,
+          map: toMap(d.middle),
+        });
+      } else if (cfg.baseType === "RSI") {
+        const r = computeConfigurableRsi(candles, {
+          length: cfg.length,
+          source: cfg.source,
+          smoothing: cfg.smoothing,
+          smoothingLength: cfg.smoothingLength,
+        });
+        const lines: Array<{ pts: Point[]; color: string; width: 1 | 2 | 3 | 4; style: LinePattern }> = [
+          { pts: r.rsi, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+        ];
+        if (r.smoothed) lines.push({ pts: r.smoothed, color: "#F59E0B", width: 1, style: "solid" });
+        results.push({
+          id,
+          cfg,
+          label: `RSI (${cfg.length})`,
+          pane: "sub",
+          lines,
+          refBands: [cfg.upperBand ?? 70, cfg.lowerBand ?? 30],
+          lastVal: r.rsi[r.rsi.length - 1]?.value,
+          map: toMap(r.rsi),
+        });
+      } else if (cfg.baseType === "STOCH_RSI") {
+        const sr = stochRsi(candles, cfg.length);
+        results.push({
+          id,
+          cfg,
+          label: `Stoch RSI (${cfg.length})`,
+          pane: "sub",
+          lines: [
+            { pts: sr.k, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle },
+            { pts: sr.d, color: "#38BDF8", width: 1, style: "solid" },
+          ],
+          lastVal: sr.k[sr.k.length - 1]?.value,
+          map: toMap(sr.k),
+        });
+      } else if (cfg.baseType === "MACD") {
+        const m = macd(candles);
+        results.push({
+          id,
+          cfg,
+          label: "MACD (12, 26, 9)",
+          pane: "sub",
+          histogram: m.histogram.map((p) => ({
+            time: p.time,
+            value: p.value,
+            color: p.value >= 0 ? "rgba(16, 227, 160, 0.55)" : "rgba(255, 82, 102, 0.55)",
+          })),
+          lines: [
+            { pts: m.macd, color: "#F5B041", width: 1, style: "solid" },
+            { pts: m.signal, color: "#94A3B8", width: 1, style: "solid" },
+          ],
+          lastVal: m.macd[m.macd.length - 1]?.value,
+          map: toMap(m.macd),
+        });
+      } else if (cfg.baseType === "CCI") {
+        const pts = cci(candles, cfg.length);
+        results.push({
+          id,
+          cfg,
+          label: `CCI (${cfg.length})`,
+          pane: "sub",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "ATR") {
+        const pts = atrSeries(candles, cfg.length);
+        results.push({
+          id,
+          cfg,
+          label: `ATR (${cfg.length})`,
+          pane: "sub",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "OBV") {
+        const pts = obv(candles);
+        results.push({
+          id,
+          cfg,
+          label: "OBV",
+          pane: "sub",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "MFI") {
+        const pts = mfi(candles, cfg.length);
+        results.push({
+          id,
+          cfg,
+          label: `MFI (${cfg.length})`,
+          pane: "sub",
+          lines: [{ pts, color: drawCol, width: cfg.lineWidth, style: cfg.lineStyle }],
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      } else if (cfg.baseType === "CVD") {
+        const pts = cvd(candles);
+        results.push({
+          id,
+          cfg,
+          label: "Volume Delta (CVD)",
+          pane: "sub",
+          area: { pts, color: drawCol },
+          lastVal: pts[pts.length - 1]?.value,
+          map: toMap(pts),
+        });
+      }
     }
-    return rows;
-  }, [legend, indicatorMaps]);
+    return results;
+  }, [candles, active, configs, interval]);
 
   useEffect(() => {
     if (candles && candles.length > 0) {
@@ -314,37 +740,70 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     }
   }, [candles]);
 
+  // Build & sync Lightweight Charts instance
   useEffect(() => {
     const el = containerRef.current;
     if (!el || !candles || candles.length === 0) return;
 
+    const css = getComputedStyle(document.documentElement);
+    const chartBg = css.getPropertyValue("--chart-bg").trim() || "#0D111A";
+    const chartGrid = css.getPropertyValue("--chart-grid").trim() || "rgba(34, 41, 58, 0.55)";
+    const textCol = css.getPropertyValue("--text-secondary").trim() || "#94A3B8";
+    const borderCol = css.getPropertyValue("--border").trim() || "#22293A";
+    const panelCol = css.getPropertyValue("--panel-2").trim() || "#171C2B";
+    const accentCol = css.getPropertyValue("--amber").trim() || "#14B8A6";
+    const upColor = css.getPropertyValue("--up").trim() || "#10B981";
+    const downColor = css.getPropertyValue("--down").trim() || "#EF4444";
+
     const chart = createChart(el, {
       layout: {
-        background: { color: isLight ? "#FFFFFF" : "#0D111A" },
-        textColor: isLight ? "#475569" : "#94A3B8",
+        background: { color: chartBg },
+        textColor: textCol,
         fontSize: 11,
         fontFamily: "JetBrains Mono, monospace",
         attributionLogo: false,
       },
       grid: {
-        vertLines: { color: isLight ? "rgba(226, 232, 240, 0.85)" : "rgba(34, 41, 58, 0.55)" },
-        horzLines: { color: isLight ? "rgba(226, 232, 240, 0.85)" : "rgba(34, 41, 58, 0.55)" },
+        vertLines: { color: chartGrid },
+        horzLines: { color: chartGrid },
       },
       crosshair: {
         mode: 0,
-        vertLine: { color: "rgba(20, 184, 166, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
-        horzLine: { color: "rgba(20, 184, 166, 0.45)", labelBackgroundColor: isLight ? "#0F172A" : "#171C2B" },
+        vertLine: { color: hexWithOpacity(accentCol, 50), labelBackgroundColor: panelCol },
+        horzLine: { color: hexWithOpacity(accentCol, 50), labelBackgroundColor: panelCol },
       },
-      timeScale: { borderColor: isLight ? "#E2E8F0" : "#22293A", timeVisible: range === "1D" || range === "5D" },
-      rightPriceScale: { borderColor: isLight ? "#E2E8F0" : "#22293A" },
+      timeScale: {
+        borderColor: borderCol,
+        timeVisible: isIntraday,
+        secondsVisible: interval === "1s",
+        rightOffset: 6,
+      },
+      rightPriceScale: {
+        borderColor: borderCol,
+        autoScale: true,
+        mode:
+          scaleMode === "percent"
+            ? PriceScaleMode.Percentage
+            : scaleMode === "log"
+            ? PriceScaleMode.Logarithmic
+            : PriceScaleMode.Normal,
+      },
       autoSize: true,
-      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
-      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: true },
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: true,
+        horzTouchDrag: true,
+        vertTouchDrag: true,
+      },
+      handleScale: {
+        mouseWheel: true,
+        pinch: true,
+        axisPressedMouseMove: { time: true, price: true },
+        axisDoubleClickReset: { time: true, price: true },
+      },
     });
     chartRef.current = chart;
 
-    const upColor = isLight ? "#059669" : "#10B981";
-    const downColor = isLight ? "#DC2626" : "#EF4444";
     const displayCandles = chartType === "heikinAshi" ? toHeikinAshi(candles) : candles;
 
     let mainSeries: any = null;
@@ -364,26 +823,26 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       s.setData(candles.map((c) => ({ time: ts(c.time), open: c.open, high: c.high, low: c.low, close: c.close })));
       mainSeries = s;
     } else if (chartType === "line") {
-      const s = chart.addSeries(LineSeries, { color: "#14B8A6", lineWidth: 2 });
+      const s = chart.addSeries(LineSeries, { color: accentCol, lineWidth: 2 });
       s.setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
       mainSeries = s;
     } else {
       const s = chart.addSeries(AreaSeries, {
-        lineColor: "#14B8A6",
+        lineColor: accentCol,
         lineWidth: 2,
-        topColor: "rgba(20, 184, 166, 0.25)",
-        bottomColor: "rgba(20, 184, 166, 0.0)",
+        topColor: hexWithOpacity(accentCol, 28),
+        bottomColor: hexWithOpacity(accentCol, 2),
       });
       s.setData(candles.map((c) => ({ time: ts(c.time), value: c.close })));
       mainSeries = s;
     }
     mainSeriesRef.current = mainSeries;
 
-    // Horizontal Smart Money & Strategy Price Lines
+    // Horizontal Smart Money & User-Drawn Lines
     if (mainSeries && keyLevels) {
       if (active.has("SR")) {
-        mainSeries.createPriceLine({ price: keyLevels.resistance, color: "rgba(239, 68, 68, 0.72)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "R1" });
-        mainSeries.createPriceLine({ price: keyLevels.support, color: "rgba(16, 185, 129, 0.72)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "S1" });
+        mainSeries.createPriceLine({ price: keyLevels.resistance, color: "rgba(239, 68, 68, 0.75)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "R1" });
+        mainSeries.createPriceLine({ price: keyLevels.support, color: "rgba(16, 185, 129, 0.75)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "S1" });
       }
       if (active.has("FVG") && keyLevels.fvgZones.length > 0) {
         const latestFvg = keyLevels.fvgZones[keyLevels.fvgZones.length - 1]!;
@@ -394,8 +853,8 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     }
     if (mainSeries && levelOverlays) {
       if (active.has("PDH_PDL")) {
-        mainSeries.createPriceLine({ price: levelOverlays.pdh, color: "rgba(251, 113, 133, 0.8)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "PDH" });
-        mainSeries.createPriceLine({ price: levelOverlays.pdl, color: "rgba(52, 211, 153, 0.8)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "PDL" });
+        mainSeries.createPriceLine({ price: levelOverlays.pdh, color: "rgba(251, 113, 133, 0.85)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "PDH" });
+        mainSeries.createPriceLine({ price: levelOverlays.pdl, color: "rgba(52, 211, 153, 0.85)", lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "PDL" });
       }
       if (active.has("PIVOTS")) {
         mainSeries.createPriceLine({ price: levelOverlays.pivot, color: "rgba(167, 139, 250, 0.75)", lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "P" });
@@ -408,9 +867,26 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         mainSeries.createPriceLine({ price: levelOverlays.fib618, color: "rgba(251, 191, 36, 0.55)", lineWidth: 1, lineStyle: 3, axisLabelVisible: false, title: "Fib 0.618" });
       }
     }
+    if (mainSeries && drawnHLines.length > 0) {
+      for (const hl of drawnHLines) {
+        mainSeries.createPriceLine({
+          price: hl.price,
+          color: "#F59E0B",
+          lineWidth: 2,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: hl.label,
+        });
+      }
+    }
 
-    // Volume Histogram
-    const vol = chart.addSeries(HistogramSeries, { priceScaleId: "vol", priceFormat: { type: "volume" } });
+    // Volume Histogram (no right-scale price pill so it never overlaps price-axis ticks)
+    const vol = chart.addSeries(HistogramSeries, {
+      priceScaleId: "vol",
+      priceFormat: { type: "volume" },
+      lastValueVisible: false,
+      priceLineVisible: false,
+    });
     vol.priceScale().applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
     vol.setData(
       candles.map((c) => ({
@@ -420,117 +896,98 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       }))
     );
 
-    const overlay = (points: Point[], color: string, lineWidth: 1 | 2 = 1) =>
-      chart
-        .addSeries(LineSeries, { color, lineWidth, priceLineVisible: false, lastValueVisible: false })
-        .setData(points.map((p) => ({ time: ts(p.time), value: p.value })));
-
-    if (indicatorData?.SMA20) overlay(indicatorData.SMA20, "#14B8A6");
-    if (indicatorData?.SMA50) overlay(indicatorData.SMA50, "#F59E0B");
-    if (indicatorData?.SMA200) overlay(indicatorData.SMA200, "#A78BFA");
-    if (indicatorData?.EMA9) overlay(indicatorData.EMA9, "#34D399");
-    if (indicatorData?.EMA20) overlay(indicatorData.EMA20, "#38BDF8");
-    if (indicatorData?.EMA50) overlay(indicatorData.EMA50, "#FB923C", 2);
-    if (indicatorData?.HMA20) overlay(indicatorData.HMA20, "#F472B6", 2);
-    if (indicatorData?.VWAP) overlay(indicatorData.VWAP, "#10B981", 2);
-    if (indicatorData?.VWAP_BANDS) {
-      overlay(indicatorData.VWAP_BANDS.vwap, "#22D3EE", 2);
-      overlay(indicatorData.VWAP_BANDS.upper, "rgba(34, 211, 238, 0.45)");
-      overlay(indicatorData.VWAP_BANDS.lower, "rgba(34, 211, 238, 0.45)");
-    }
-    if (indicatorData?.SUPERTREND) {
-      chart
-        .addSeries(LineSeries, { color: "#10B981", lineWidth: 2, priceLineVisible: false, lastValueVisible: false })
-        .setData(indicatorData.SUPERTREND.map((p) => ({ time: ts(p.time), value: p.value, color: p.dir === 1 ? upColor : downColor })));
-    }
-    if (indicatorData?.PSAR) overlay(indicatorData.PSAR, "#FBBF24");
-    if (indicatorData?.ICHIMOKU) {
-      overlay(indicatorData.ICHIMOKU.tenkan, "#38BDF8");
-      overlay(indicatorData.ICHIMOKU.kijun, "#F43F5E");
-      overlay(indicatorData.ICHIMOKU.spanA, "rgba(16, 185, 129, 0.5)");
-      overlay(indicatorData.ICHIMOKU.spanB, "rgba(239, 68, 68, 0.5)");
-    }
-    if (indicatorData?.BOLL) {
-      overlay(indicatorData.BOLL.upper, "rgba(129, 140, 248, 0.55)");
-      overlay(indicatorData.BOLL.middle, "rgba(129, 140, 248, 0.85)");
-      overlay(indicatorData.BOLL.lower, "rgba(129, 140, 248, 0.55)");
-    }
-    if (indicatorData?.KELTNER) {
-      overlay(indicatorData.KELTNER.upper, "rgba(45, 212, 191, 0.55)");
-      overlay(indicatorData.KELTNER.middle, "rgba(45, 212, 191, 0.85)");
-      overlay(indicatorData.KELTNER.lower, "rgba(45, 212, 191, 0.55)");
-    }
-    if (indicatorData?.DONCHIAN) {
-      overlay(indicatorData.DONCHIAN.upper, "rgba(192, 132, 252, 0.65)");
-      overlay(indicatorData.DONCHIAN.middle, "rgba(192, 132, 252, 0.35)");
-      overlay(indicatorData.DONCHIAN.lower, "rgba(192, 132, 252, 0.65)");
-    }
-
-    // Sub-pane Oscillators & Volume Flow
+    // Render all active configurable indicators
     let paneIdx = 1;
-    if (indicatorData?.RSI) {
-      chart.addSeries(LineSeries, { color: "#14B8A6", lineWidth: 1 }, paneIdx++).setData(
-        indicatorData.RSI.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.STOCH_RSI) {
-      const p = paneIdx++;
-      chart.addSeries(LineSeries, { color: "#F472B6", lineWidth: 1 }, p).setData(
-        indicatorData.STOCH_RSI.k.map((x) => ({ time: ts(x.time), value: x.value }))
-      );
-      chart.addSeries(LineSeries, { color: "#38BDF8", lineWidth: 1 }, p).setData(
-        indicatorData.STOCH_RSI.d.map((x) => ({ time: ts(x.time), value: x.value }))
-      );
-    }
-    if (indicatorData?.MACD) {
-      const m = indicatorData.MACD;
-      const pane = paneIdx++;
-      chart.addSeries(HistogramSeries, { color: "#38BDF8" }, pane).setData(
-        m.histogram.map((p) => ({
-          time: ts(p.time),
-          value: p.value,
-          color: p.value >= 0 ? "rgba(16, 227, 160, 0.55)" : "rgba(255, 82, 102, 0.55)",
-        }))
-      );
-      chart.addSeries(LineSeries, { color: "#F5B041", lineWidth: 1 }, pane).setData(
-        m.macd.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-      chart.addSeries(LineSeries, { color: "#94A3B8", lineWidth: 1 }, pane).setData(
-        m.signal.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.CCI) {
-      chart.addSeries(LineSeries, { color: "#FBBF24", lineWidth: 1 }, paneIdx++).setData(
-        indicatorData.CCI.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.ATR) {
-      chart.addSeries(LineSeries, { color: "#F59E0B", lineWidth: 1 }, paneIdx++).setData(
-        indicatorData.ATR.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.OBV) {
-      chart.addSeries(LineSeries, { color: "#38BDF8", lineWidth: 1 }, paneIdx++).setData(
-        indicatorData.OBV.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.MFI) {
-      chart.addSeries(LineSeries, { color: "#A78BFA", lineWidth: 1 }, paneIdx++).setData(
-        indicatorData.MFI.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
-    }
-    if (indicatorData?.CVD) {
-      chart.addSeries(AreaSeries, {
-        lineColor: "#14B8A6",
-        lineWidth: 1,
-        topColor: "rgba(20, 184, 166, 0.25)",
-        bottomColor: "rgba(20, 184, 166, 0.0)",
-      }, paneIdx++).setData(
-        indicatorData.CVD.map((p) => ({ time: ts(p.time), value: p.value }))
-      );
+    for (const item of computedIndicators) {
+      if (!item.cfg.visible) continue;
+      if (item.pane === "main") {
+        if (item.coloredLine) {
+          chart
+            .addSeries(LineSeries, {
+              color: item.cfg.color,
+              lineWidth: item.cfg.lineWidth,
+              lineStyle: toLwLineStyle(item.cfg.lineStyle),
+              priceLineVisible: item.cfg.showPriceLine,
+              lastValueVisible: item.cfg.showLastValue,
+            })
+            .setData(
+              item.coloredLine.map((p) => ({
+                time: ts(p.time),
+                value: p.value,
+                color: p.dir === 1 ? upColor : downColor,
+              }))
+            );
+        }
+        if (item.lines) {
+          item.lines.forEach((ln, idx) => {
+            chart
+              .addSeries(LineSeries, {
+                color: ln.color,
+                lineWidth: ln.width,
+                lineStyle: toLwLineStyle(ln.style),
+                priceLineVisible: idx === 0 ? item.cfg.showPriceLine : false,
+                lastValueVisible: idx === 0 ? item.cfg.showLastValue : false,
+              })
+              .setData(ln.pts.map((p) => ({ time: ts(p.time), value: p.value })));
+          });
+        }
+      } else {
+        const targetPane = paneIdx++;
+        if (item.histogram) {
+          chart.addSeries(HistogramSeries, { color: "#38BDF8" }, targetPane).setData(
+            item.histogram.map((p) => ({ time: ts(p.time), value: p.value, color: p.color }))
+          );
+        }
+        if (item.area) {
+          chart
+            .addSeries(
+              AreaSeries,
+              {
+                lineColor: item.area.color,
+                lineWidth: item.cfg.lineWidth,
+                topColor: hexWithOpacity(item.cfg.color, 25),
+                bottomColor: hexWithOpacity(item.cfg.color, 2),
+              },
+              targetPane
+            )
+            .setData(item.area.pts.map((p) => ({ time: ts(p.time), value: p.value })));
+        }
+        if (item.lines) {
+          item.lines.forEach((ln, idx) => {
+            const s = chart.addSeries(
+              LineSeries,
+              {
+                color: ln.color,
+                lineWidth: ln.width,
+                lineStyle: toLwLineStyle(ln.style),
+                lastValueVisible: idx === 0 ? item.cfg.showLastValue : false,
+                priceLineVisible: false,
+              },
+              targetPane
+            );
+            s.setData(ln.pts.map((p) => ({ time: ts(p.time), value: p.value })));
+            if (idx === 0 && item.refBands) {
+              for (const lvl of item.refBands) {
+                s.createPriceLine({
+                  price: lvl,
+                  color: "rgba(148, 163, 184, 0.4)",
+                  lineWidth: 1,
+                  lineStyle: LineStyle.Dashed,
+                  axisLabelVisible: true,
+                  title: "",
+                });
+              }
+            }
+          });
+        }
+      }
     }
 
     chart.subscribeCrosshairMove((param) => {
+      if (param.point && mainSeries) {
+        const p = mainSeries.coordinateToPrice(param.point.y);
+        if (p !== null && isFinite(p)) crosshairPriceRef.current = p;
+      }
       if (!param.time) {
         setLegend(lastCandleRef.current ?? candles[candles.length - 1] ?? null);
         return;
@@ -539,13 +996,71 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       if (hit) setLegend(hit);
     });
 
+    chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (!r) return;
+      setIsScrolledBack(r.to < candles.length - 4);
+    });
+
     chart.timeScale().fitContent();
     return () => {
       chart.remove();
       chartRef.current = null;
       mainSeriesRef.current = null;
     };
-  }, [candles, chartType, indicatorData, keyLevels, levelOverlays, active, range, byTime, isLight]);
+  }, [candles, chartType, computedIndicators, keyLevels, levelOverlays, active, interval, byTime, themeVersion, scaleMode, drawnHLines, isIntraday]);
+
+  // Apply dynamic vertical price margin stretch when scrolling mouse wheel over the right price axis
+  useEffect(() => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    chart.priceScale("right").applyOptions({
+      autoScale,
+      scaleMargins: {
+        top: Math.max(0.02, Math.min(0.42, priceMarginFactor)),
+        bottom: Math.max(0.06, Math.min(0.42, priceMarginFactor + 0.04)),
+      },
+    });
+  }, [autoScale, priceMarginFactor]);
+
+  // Mouse-wheel on Right Price Scale stretches/compresses vertical price limits smoothly
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (ev: WheelEvent) => {
+      const rect = el.getBoundingClientRect();
+      const overRightAxis = ev.clientX >= rect.right - 78;
+      if (!overRightAxis) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      setAutoScale(false);
+      setPriceMarginFactor((prev) => {
+        const delta = ev.deltaY > 0 ? 0.03 : -0.03;
+        return Math.max(0.02, Math.min(0.42, prev + delta));
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false, capture: true });
+    return () => el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
+  }, []);
+
+  const handleCanvasClick = () => {
+    const price = crosshairPriceRef.current;
+    if (!price || !isFinite(price)) return;
+    if (drawTool === "hline") {
+      setDrawnHLines((prev) => [
+        ...prev,
+        { id: `hl-${Date.now()}`, price: Number(price.toFixed(2)), label: `Level ${fmt(price)}` },
+      ]);
+      setDrawTool("cursor");
+    } else if (drawTool === "measure") {
+      if (measureAnchor === null) {
+        setMeasureAnchor(price);
+      } else {
+        setMeasureBox({ p1: measureAnchor, p2: price });
+        setMeasureAnchor(null);
+        setDrawTool("cursor");
+      }
+    }
+  };
 
   const zoomChart = (factor: number) => {
     const tsApi = chartRef.current?.timeScale();
@@ -554,19 +1069,107 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     if (!rangeObj) return;
     const span = rangeObj.to - rangeObj.from;
     const center = (rangeObj.from + rangeObj.to) / 2;
-    const nextSpan = Math.max(10, span * factor);
+    const nextSpan = Math.max(6, span * factor);
     tsApi.setVisibleLogicalRange({ from: center - nextSpan / 2, to: center + nextSpan / 2 });
   };
 
-  const resetZoom = () => chartRef.current?.timeScale().fitContent();
+  const resetZoom = () => {
+    setAutoScale(true);
+    setPriceMarginFactor(0.08);
+    chartRef.current?.timeScale().fitContent();
+  };
 
-  const toggleIndicator = (ind: IndicatorId) =>
+  const scrollToRealtime = () => {
+    setIsScrolledBack(false);
+    chartRef.current?.timeScale().scrollToRealTime();
+  };
+
+  const toggleIndicator = (id: string) => {
     setActive((prev) => {
       const next = new Set(prev);
-      if (next.has(ind)) next.delete(ind);
-      else next.add(ind);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      persistIndicatorState(next, configs);
       return next;
     });
+  };
+
+  const updateIndicatorConfig = (id: string, nextCfg: IndicatorConfig) => {
+    setConfigs((prev) => {
+      const next = { ...prev, [id]: nextCfg };
+      persistIndicatorState(active, next);
+      return next;
+    });
+  };
+
+  const addCustomEmaInstance = (
+    defaultLength = 50,
+    saveCurrent?: { id: string; cfg: IndicatorConfig }
+  ) => {
+    const newId = `EMA_CUSTOM_${Date.now().toString().slice(-4)}`;
+    const colors = ["#38BDF8", "#F59E0B", "#A855F7", "#F43F5E", "#34D399", "#FACC15"];
+    const nextCfg: IndicatorConfig = {
+      ...makeDefaultConfig("EMA20"),
+      instanceId: newId,
+      baseType: "EMA",
+      length: defaultLength,
+      color: colors[active.size % colors.length]!,
+    };
+    const nextConfigs: Record<string, IndicatorConfig> = {
+      ...configs,
+      ...(saveCurrent ? { [saveCurrent.id]: saveCurrent.cfg } : {}),
+      [newId]: nextCfg,
+    };
+    const nextActive = new Set(active);
+    nextActive.add(newId);
+    setConfigs(nextConfigs);
+    setActive(nextActive);
+    persistIndicatorState(nextActive, nextConfigs);
+    setEditingId(newId);
+  };
+
+  const triggerAlertForIndicator = (cfg: IndicatorConfig) => {
+    if (viewMode === "focus") {
+      setRightDrawer("alerts");
+    } else {
+      addWidget("alerts");
+    }
+    setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent("mg-prefill-alert", {
+          detail: {
+            ruleType:
+              cfg.baseType === "EMA"
+                ? "EMA_CROSS"
+                : cfg.baseType === "VWAP"
+                ? "VWAP_CROSS"
+                : cfg.baseType === "SUPERTREND"
+                ? "SUPERTREND_CROSS"
+                : cfg.baseType === "BOLL"
+                ? "BOLL_TOUCH"
+                : cfg.baseType === "RSI"
+                ? "RSI_OVERBOUGHT"
+                : "CROSS_PRICE",
+            emaLength: cfg.length,
+            interval,
+            note: `${cfg.baseType} ${cfg.length} intercept on ${interval}`,
+          },
+        })
+      );
+    }, 80);
+  };
+
+  const triggerAlertAtPrice = (price: number, label: string) => {
+    if (viewMode === "focus") setRightDrawer("alerts");
+    else addWidget("alerts");
+    setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent("mg-prefill-alert", {
+          detail: { ruleType: "CROSS_PRICE", targetPrice: price, interval, note: label },
+        })
+      );
+    }, 80);
+  };
 
   const filteredCatalog = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -580,7 +1183,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
   }, [pickerSearch]);
 
   const categories = useMemo(() => {
-    const map = new Map<string, typeof INDICATOR_CATALOG>();
+    const map = new Map<string, CatalogItem[]>();
     for (const item of filteredCatalog) {
       const arr = map.get(item.category) ?? [];
       arr.push(item);
@@ -589,26 +1192,85 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     return Array.from(map.entries());
   }, [filteredCatalog]);
 
+  const editingConfig = editingId ? getCfg(editingId) : null;
+  const editingTitle = editingConfig
+    ? INDICATOR_CATALOG.find((x) => x.id === editingId)?.label ?? `${editingConfig.baseType} ${editingConfig.length}`
+    : "";
+
   return (
-    <div className="flex flex-col h-full">
-      {/* Structured Modern Toolbar */}
+    <div className="flex flex-col h-full select-none">
+      {/* Top Pro Chart Toolbar: Intraday Intervals + Chart Types + Indicators + Live Countdown */}
       <div
         data-tour="chart-toolbar"
-        className="relative flex items-center gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--panel)]/60 flex-wrap shrink-0"
+        className="relative flex items-center gap-1.5 px-3 py-1.5 border-b border-[var(--border)] bg-[var(--panel)]/80 flex-wrap shrink-0"
       >
-        {/* Segmented Timeframe Control */}
-        <div className="inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
-          {RANGES.map((r) => (
+        {/* Pinned Quick Intervals (1m, 5m, 15m, 30m, 1h, 4h, 1D, 1W) + Full Intervals Dropdown */}
+        <div className="relative inline-flex items-center p-0.5 rounded-lg bg-[var(--bg)] border border-[var(--border)]">
+          {PINNED_INTERVALS.map((iv) => (
             <button
-              key={r}
-              onClick={() => setRange(r)}
+              key={iv}
+              type="button"
+              onClick={() => {
+                setIntervalState(iv);
+                if (iv === "1m" || iv === "5m") setRange("1D");
+                else if (iv === "15m" || iv === "30m") setRange("5D");
+                else if (iv === "1h") setRange("1M");
+                else if (iv === "4h") setRange("3M");
+                else if (iv === "1D") setRange("1Y");
+                else if (iv === "1W") setRange("5Y");
+              }}
               className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition-all cursor-pointer ${
-                range === r ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:text-[var(--text)]"
+                interval === iv
+                  ? "bg-[var(--amber)] text-white shadow-sm"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text)]"
               }`}
             >
-              {r}
+              {iv}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setIntervalsMenuOpen((v) => !v)}
+            title="All intervals (1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 1D, 1W, 1M)"
+            className={`px-1.5 py-1 rounded-md text-[10.5px] font-mono cursor-pointer ${
+              !PINNED_INTERVALS.includes(interval as any)
+                ? "bg-[var(--amber)] text-white font-bold"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            {!PINNED_INTERVALS.includes(interval as any) ? `${interval} ▾` : "▾"}
+          </button>
+
+          {intervalsMenuOpen && (
+            <div className="absolute left-0 top-9 w-64 rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] shadow-2xl z-50 p-2.5 space-y-2">
+              {ALL_INTERVAL_GROUPS.map((grp) => (
+                <div key={grp.label}>
+                  <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                    {grp.label}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 mt-0.5">
+                    {grp.items.map((it) => (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => {
+                          setIntervalState(it.id);
+                          setIntervalsMenuOpen(false);
+                        }}
+                        className={`px-2 py-1 rounded-lg text-left text-[11.5px] font-mono whitespace-nowrap cursor-pointer ${
+                          interval === it.id
+                            ? "bg-[var(--amber)] text-white font-bold"
+                            : "hover:bg-[var(--panel-2)] text-[var(--text)]"
+                        }`}
+                      >
+                        {it.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Chart Type Selector */}
@@ -616,6 +1278,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           {CHART_TYPES.map((t) => (
             <button
               key={t}
+              type="button"
               onClick={() => setChartType(t)}
               className={`px-2 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer ${
                 chartType === t
@@ -628,7 +1291,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           ))}
         </div>
 
-        {/* All Indicators Picker Button (28 Built-in Indicators) */}
+        {/* All Indicators Picker Button + Custom EMA Launcher */}
         <div className="relative">
           <button
             type="button"
@@ -640,25 +1303,41 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
             }`}
           >
             <span>fx Indicators</span>
-            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${pickerOpen ? "bg-white/20 text-white" : "bg-[var(--amber-soft)] text-[var(--amber)]"}`}>
-              {active.size}/28
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                pickerOpen ? "bg-white/20 text-white" : "bg-[var(--amber-soft)] text-[var(--amber)]"
+              }`}
+            >
+              {active.size}
             </span>
           </button>
 
           {pickerOpen && (
-            <div className="absolute left-0 top-9 w-[340px] max-h-[420px] rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] z-50 flex flex-col overflow-hidden shadow-2xl">
+            <div className="absolute left-0 top-9 w-[360px] max-h-[440px] rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] z-50 flex flex-col overflow-hidden shadow-2xl">
               <div className="p-2.5 border-b border-[var(--border)] flex items-center gap-2">
                 <input
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="Search 28 indicators (SuperTrend, Ichimoku, CVD…)"
+                  placeholder="Search 29 indicators (EMA, SuperTrend, CVD…)"
                   className="flex-1 !py-1 !px-2.5 !text-[11.5px]"
                 />
                 <button
-                  onClick={() => setPickerOpen(false)}
-                  className="px-2 py-1 rounded-md text-[11px] text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    addCustomEmaInstance(21);
+                  }}
+                  className="px-2 py-1 rounded-lg bg-[var(--amber-soft)] text-[var(--amber)] text-[10.5px] font-semibold hover:bg-[var(--amber)] hover:text-white cursor-pointer shrink-0"
+                  title="Add a custom EMA with full settings"
                 >
-                  Done
+                  + Custom EMA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(false)}
+                  className="px-1.5 py-1 rounded-md text-[11px] text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
+                >
+                  ✕
                 </button>
               </div>
               <div className="flex-1 overflow-auto p-2 space-y-3">
@@ -671,24 +1350,49 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
                       {items.map((item) => {
                         const on = active.has(item.id);
                         return (
-                          <button
+                          <div
                             key={item.id}
-                            onClick={() => toggleIndicator(item.id)}
-                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
+                            className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg transition-colors ${
                               on ? "bg-[var(--amber-soft)]" : "hover:bg-[var(--panel-2)]"
                             }`}
                           >
-                            <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleIndicator(item.id)}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
                               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text)]">
                                 <span className="w-2 h-2 rounded-full shrink-0" style={{ background: item.color }} />
                                 <span>{item.label}</span>
                               </div>
                               <div className="text-[10.5px] text-[var(--text-dim)] truncate">{item.desc}</div>
+                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {!["SR", "FVG", "PDH_PDL", "PIVOTS", "FIB"].includes(item.baseType) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!on) toggleIndicator(item.id);
+                                    setPickerOpen(false);
+                                    setEditingId(item.id);
+                                  }}
+                                  title={`Configure ${item.label} settings`}
+                                  className="p-1 rounded hover:bg-[var(--panel)] text-[var(--text-secondary)] hover:text-[var(--amber)] cursor-pointer text-[11px]"
+                                >
+                                  ⚙
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => toggleIndicator(item.id)}
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer ${
+                                  on ? "text-[var(--amber)]" : "text-[var(--text-dim)]"
+                                }`}
+                              >
+                                {on ? "ON" : "+"}
+                              </button>
                             </div>
-                            <span className={`text-[10px] font-mono font-bold ${on ? "text-[var(--amber)]" : "text-[var(--text-dim)]"}`}>
-                              {on ? "ON" : "+"}
-                            </span>
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -699,69 +1403,301 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           )}
         </div>
 
-        {/* Quick Indicator Chips + Live Stream Badge */}
+        {/* Quick Indicator Chips + Live Stream & Bar Countdown Badge */}
         <div className="flex items-center gap-1 flex-wrap ml-auto">
           {QUICK_CHIPS.map((ind) => {
             const isOn = active.has(ind);
+            const cfg = configs[ind];
+            const label =
+              ind === "EMA20"
+                ? `EMA ${cfg?.length ?? 20}`
+                : ind === "EMA50"
+                ? `EMA ${cfg?.length ?? 50}`
+                : ind === "PDH_PDL"
+                ? "PDH/PDL"
+                : ind === "SUPERTREND"
+                ? "SuperTrend"
+                : ind;
             return (
-              <button
-                key={ind}
-                onClick={() => toggleIndicator(ind)}
-                className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium border transition-all cursor-pointer ${
-                  isOn
-                    ? "bg-[var(--accent-blue-soft)] border-[var(--accent-blue)]/40 text-[var(--accent-blue)]"
-                    : "bg-transparent border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--border-bright)]"
-                }`}
-              >
-                {ind === "PDH_PDL" ? "PDH/PDL" : ind === "SUPERTREND" ? "SuperTrend" : ind}
-              </button>
+              <div key={ind} className="inline-flex items-center">
+                <button
+                  type="button"
+                  onClick={() => toggleIndicator(ind)}
+                  onDoubleClick={() => {
+                    if (!["SR", "PDH_PDL", "FVG"].includes(ind)) setEditingId(ind);
+                  }}
+                  title={isOn && !["SR", "PDH_PDL", "FVG"].includes(ind) ? "Click to toggle · Double-click or click ⚙ for settings" : "Click to toggle"}
+                  className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium border transition-all cursor-pointer ${
+                    isOn
+                      ? "bg-[var(--amber-soft)] border-[var(--amber)]/45 text-[var(--amber)]"
+                      : "bg-transparent border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)] hover:border-[var(--border-bright)]"
+                  }`}
+                >
+                  {label}
+                </button>
+                {isOn && (ind === "EMA20" || ind === "EMA50") && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(ind)}
+                    title={`Open ${label} Settings`}
+                    className="ml-0.5 px-1 py-0.5 rounded text-[10px] text-[var(--text-dim)] hover:text-[var(--amber)] cursor-pointer"
+                  >
+                    ⚙
+                  </button>
+                )}
+              </div>
             );
           })}
 
-          <span
-            title={liveStatus === "ws" ? "Direct 1s Binance WebSocket Live Feed" : "Live 3-second real-time price sync"}
-            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--up-soft)] text-[var(--up)] text-[10px] font-mono font-semibold"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--up)] animate-pulse" />
-            {liveStatus === "ws" ? "LIVE WS" : "LIVE 3s"}
-            {liveTickPrice ? ` · ${fmt(liveTickPrice)}` : ""}
-          </span>
+          {(() => {
+            const nseClosed = isIndianSymbol(symbol) && !getNSEMarketState().open;
+            if (nseClosed && liveStatus !== "ws") {
+              return (
+                <span
+                  title="NSE session closed — showing latest closing/delayed session quote"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--panel-2)] border border-[var(--border)] text-[var(--text-secondary)] text-[10px] font-mono font-semibold"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-dim)]" />
+                  <span>NSE EOD</span>
+                  {liveTickPrice ? <span>· {fmt(liveTickPrice)}</span> : null}
+                </span>
+              );
+            }
+            return (
+              <span
+                title={
+                  liveStatus === "ws"
+                    ? "Direct 1s Binance WebSocket Live Feed + Bar Close Countdown"
+                    : "Live 3-second real-time price sync + Bar Close Countdown"
+                }
+                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--up-soft)] text-[var(--up)] text-[10px] font-mono font-semibold"
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--up)] animate-pulse" />
+                <span>{liveStatus === "ws" ? "LIVE WS" : "LIVE 3s"}</span>
+                {liveTickPrice ? <span>· {fmt(liveTickPrice)}</span> : null}
+                {countdown ? <span className="text-[var(--amber)]">· ⏱ {countdown}</span> : null}
+              </span>
+            );
+          })()}
         </div>
       </div>
 
       {error && <div className="p-3 down text-xs">Error: {(error as Error).message}</div>}
 
-      <div className="relative flex-1 min-h-0 bg-[var(--chart-bg)]">
+      {/* Main Chart Canvas Stage */}
+      <div className="relative flex-1 min-h-0 bg-[var(--chart-bg)]" onClick={handleCanvasClick}>
+        {/* Left Floating Drawing Mini-Rail */}
+        <div
+          className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1 rounded-xl bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] shadow-lg"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setDrawTool("cursor");
+              setMeasureAnchor(null);
+            }}
+            title="Crosshair Cursor"
+            className={`w-7 h-7 rounded-lg flex items-center justify-center text-[12px] cursor-pointer ${
+              drawTool === "cursor" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
+            }`}
+          >
+            ✥
+          </button>
+          <button
+            type="button"
+            onClick={() => setDrawTool(drawTool === "hline" ? "cursor" : "hline")}
+            title="Draw Horizontal Price / Alert Line (click chart to place)"
+            className={`w-7 h-7 rounded-lg flex items-center justify-center text-[12px] font-mono cursor-pointer ${
+              drawTool === "hline" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
+            }`}
+          >
+            ─
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMeasureAnchor(null);
+              setDrawTool(drawTool === "measure" ? "cursor" : "measure");
+            }}
+            title="Price Range % Ruler (click 2 levels on chart)"
+            className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] cursor-pointer ${
+              drawTool === "measure" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
+            }`}
+          >
+            📏
+          </button>
+          {(drawnHLines.length > 0 || measureBox) && (
+            <button
+              type="button"
+              onClick={() => {
+                setDrawnHLines([]);
+                setMeasureBox(null);
+                setMeasureAnchor(null);
+              }}
+              title="Clear all chart drawings"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] text-[var(--down)] hover:bg-[var(--down-soft)] cursor-pointer"
+            >
+              🗑
+            </button>
+          )}
+        </div>
+
+        {/* Interactive OHLCV + Configurable Indicator Legend (with 👁 / ⚙ / 🔔 / ✕) */}
         {legend && (
-          <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-0.5 text-[11px] font-mono pointer-events-none bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] px-2.5 py-1.5 rounded-xl max-w-[calc(100%-78px)]">
-            <div className="flex gap-3 flex-wrap">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-2.5 left-12 z-20 flex flex-col gap-1 text-[11px] font-mono bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] px-2.5 py-1.5 rounded-xl max-w-[calc(100%-110px)]"
+          >
+            <div className="flex gap-2.5 flex-wrap items-center">
+              <span className="font-sans font-bold text-[var(--text)]">
+                {formatDisplaySymbol(symbol)} · <span className="text-[var(--amber)] font-mono">{interval}</span>
+              </span>
               <span className="text-[var(--text-dim)]">O <span className="text-[var(--text)]">{fmt(legend.open)}</span></span>
               <span className="text-[var(--text-dim)]">H <span className="up">{fmt(legend.high)}</span></span>
               <span className="text-[var(--text-dim)]">L <span className="down">{fmt(legend.low)}</span></span>
               <span className="text-[var(--text-dim)]">
                 C <span className={legend.close >= legend.open ? "up font-semibold" : "down font-semibold"}>{fmt(legend.close)}</span>
               </span>
-              <span className="text-[var(--text-dim)]">Vol <span className="text-[var(--accent-blue)]">{legend.volume < 1000 ? legend.volume.toFixed(2) : fmtBig(legend.volume)}</span></span>
+              <span className="text-[var(--text-dim)]">
+                Vol <span className="text-[var(--accent-blue)]">{legend.volume < 1000 ? legend.volume.toFixed(2) : fmtBig(legend.volume)}</span>
+              </span>
             </div>
-            {indicatorRows.length > 0 && (
-              <div className="flex gap-3 flex-wrap text-[10.5px]">
-                {indicatorRows.map((r) => (
-                  <span key={r.label} className="text-[var(--text-dim)]">
-                    {r.label} <span style={{ color: r.color }}>{r.value}</span>
+
+            {/* Active Configurable Indicators with 1-click Settings Gear & Alert Bell */}
+            {computedIndicators.filter((i) => i.cfg.showInLegend).length > 0 && (
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px]">
+                {computedIndicators
+                  .filter((i) => i.cfg.showInLegend)
+                  .map((item) => {
+                    const valAtBar = item.map?.get(legend.time) ?? item.lastVal;
+                    const decimals = item.cfg.precision === "auto" ? 2 : item.cfg.precision;
+                    return (
+                      <div
+                        key={item.id}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-[var(--panel-2)]/80 border border-[var(--border)] ${
+                          !item.cfg.visible ? "opacity-45" : ""
+                        }`}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ background: item.cfg.color }} />
+                        <span className="text-[var(--text-secondary)]">{item.label}</span>
+                        {valAtBar !== undefined && (
+                          <span className="font-semibold" style={{ color: item.cfg.color }}>
+                            {fmt(valAtBar, decimals)}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateIndicatorConfig(item.id, { ...item.cfg, visible: !item.cfg.visible })
+                          }
+                          title={item.cfg.visible ? "Hide plot" : "Show plot"}
+                          className="ml-0.5 text-[10px] text-[var(--text-dim)] hover:text-[var(--text)] cursor-pointer"
+                        >
+                          {item.cfg.visible ? "👁" : "🚫"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(item.id)}
+                          title={`Configure ${item.label} (Length, Source, Color, Line Style, Offset)`}
+                          className="text-[10.5px] text-[var(--text-dim)] hover:text-[var(--amber)] cursor-pointer"
+                        >
+                          ⚙
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => triggerAlertForIndicator(item.cfg)}
+                          title={`Notify when price intercepts ${item.label}`}
+                          className="text-[10px] text-[var(--text-dim)] hover:text-[var(--up)] cursor-pointer"
+                        >
+                          🔔
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleIndicator(item.id)}
+                          title={`Remove ${item.label}`}
+                          className="text-[10px] text-[var(--text-dim)] hover:text-[var(--down)] cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+
+            {/* Drawn Horizontal Lines & Ruler Readout */}
+            {(drawnHLines.length > 0 || measureBox || drawTool !== "cursor") && (
+              <div className="flex flex-wrap gap-2 items-center pt-0.5 text-[10.5px]">
+                {drawTool !== "cursor" && (
+                  <span className="text-[var(--amber)] font-sans font-semibold">
+                    {drawTool === "hline"
+                      ? "Click chart to place horizontal level line…"
+                      : measureAnchor === null
+                      ? "Ruler: click start price on chart…"
+                      : `Ruler start ${fmt(measureAnchor)} — click end price…`}
+                  </span>
+                )}
+                {measureBox && (
+                  <span className="px-2 py-0.5 rounded bg-[var(--amber-soft)] text-[var(--amber)] font-semibold">
+                    Δ {fmt(measureBox.p2 - measureBox.p1)} ({(((measureBox.p2 - measureBox.p1) / measureBox.p1) * 100).toFixed(2)}%)
+                  </span>
+                )}
+                {drawnHLines.map((hl) => (
+                  <span
+                    key={hl.id}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--panel-2)] border border-[var(--amber)]/40 text-[var(--amber)]"
+                  >
+                    <span>─ {fmt(hl.price)}</span>
+                    <button
+                      type="button"
+                      onClick={() => triggerAlertAtPrice(hl.price, `Drawn line @ ${fmt(hl.price)}`)}
+                      title="Create notification when price touches this line"
+                      className="hover:text-[var(--up)] cursor-pointer"
+                    >
+                      🔔
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDrawnHLines((p) => p.filter((x) => x.id !== hl.id))}
+                      className="hover:text-[var(--down)] cursor-pointer"
+                    >
+                      ✕
+                    </button>
                   </span>
                 ))}
               </div>
             )}
           </div>
         )}
+
         <div ref={containerRef} className="w-full h-full" />
 
+        {/* Scroll-to-Realtime Floating Button (appears when panned left into history) */}
+        {isScrolledBack && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              scrollToRealtime();
+            }}
+            title="Jump back to live real-time candle"
+            className="absolute bottom-9 right-24 z-20 px-2.5 py-1 rounded-full bg-[var(--amber)] text-white font-mono text-[11px] font-bold shadow-lg hover:opacity-95 cursor-pointer flex items-center gap-1"
+          >
+            <span>Live</span>
+            <span>»</span>
+          </button>
+        )}
+
         {/* Floating Zoom & Fit Pill */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] shadow-sm">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-0.5 px-1.5 py-1 rounded-full bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] shadow-sm"
+        >
           <button
             type="button"
             onClick={() => zoomChart(1.3)}
-            title="Zoom out"
+            title="Zoom out (or scroll mouse wheel down)"
             className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--panel-2)] text-sm font-mono cursor-pointer"
           >
             −
@@ -769,7 +1705,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           <button
             type="button"
             onClick={() => zoomChart(0.75)}
-            title="Zoom in"
+            title="Zoom in (or scroll mouse wheel up)"
             className="w-6 h-6 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text)] hover:bg-[var(--panel-2)] text-sm font-mono cursor-pointer"
           >
             +
@@ -778,13 +1714,99 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           <button
             type="button"
             onClick={resetZoom}
-            title="Fit all candles"
+            title="Fit all candles & reset price limits"
             className="px-2 h-6 rounded-full text-[10.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--amber)] hover:bg-[var(--panel-2)] transition-colors cursor-pointer"
           >
             Reset
           </button>
         </div>
       </div>
+
+      {/* Bottom Chart Footer: Visible Range Presets + Scale Mode Toggles (Auto / % / Log) */}
+      <div className="flex items-center justify-between gap-2 px-3 py-1 border-t border-[var(--border)] bg-[var(--panel)]/80 text-[11px] font-mono shrink-0">
+        <div className="flex items-center gap-0.5 overflow-x-auto">
+          {RANGE_PRESETS.map((rp) => (
+            <button
+              key={rp.label}
+              type="button"
+              onClick={() => {
+                setRange(rp.range);
+                setIntervalState(rp.defaultInterval);
+              }}
+              className={`px-2 py-0.5 rounded text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                range === rp.range
+                  ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                  : "text-[var(--text-dim)] hover:text-[var(--text)]"
+              }`}
+            >
+              {rp.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setScaleMode((m) => (m === "percent" ? "normal" : "percent"))}
+            title="Toggle Percentage Price Scale (%)"
+            className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold cursor-pointer ${
+              scaleMode === "percent"
+                ? "bg-[var(--amber)] text-white"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            %
+          </button>
+          <button
+            type="button"
+            onClick={() => setScaleMode((m) => (m === "log" ? "normal" : "log"))}
+            title="Toggle Logarithmic Price Scale"
+            className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold cursor-pointer ${
+              scaleMode === "log"
+                ? "bg-[var(--amber)] text-white"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            log
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoScale((v) => !v);
+              setPriceMarginFactor(0.08);
+            }}
+            title="Auto-fit vertical price limits (scroll wheel on right price axis to stretch manually)"
+            className={`px-2 py-0.5 rounded text-[10.5px] font-semibold cursor-pointer ${
+              autoScale
+                ? "bg-[var(--amber-soft)] text-[var(--amber)]"
+                : "text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            auto
+          </button>
+        </div>
+      </div>
+
+      {/* Full 3-Tab Indicator Settings Modal (Inputs · Style · Visibility) */}
+      {editingId && editingConfig && (
+        <IndicatorSettingsModal
+          config={editingConfig}
+          title={editingTitle}
+          onSave={(next) => updateIndicatorConfig(editingId, next)}
+          onReset={() => {
+            updateIndicatorConfig(editingId, makeDefaultConfig(editingId));
+            setEditingId(null);
+          }}
+          onAddDuplicateEma={(len, currentDraft) =>
+            addCustomEmaInstance(len, { id: editingId, cfg: currentDraft })
+          }
+          onCreateAlert={(cfg) => {
+            setEditingId(null);
+            triggerAlertForIndicator(cfg);
+          }}
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </div>
   );
 }

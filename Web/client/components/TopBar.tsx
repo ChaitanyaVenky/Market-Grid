@@ -47,24 +47,38 @@ export default function TopBar() {
   const [integrityOpen, setIntegrityOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<"obsidian" | "midnight" | "nordic" | "cyber" | "light">("obsidian");
   const menuRef = useRef<HTMLDivElement>(null);
 
+  const THEMES: Array<{
+    id: "obsidian" | "midnight" | "nordic" | "cyber" | "light";
+    name: string;
+    sub: string;
+    bg: string;
+    accent: string;
+  }> = [
+    { id: "obsidian", name: "Obsidian Mint", sub: "Signature Carbon + Mint-Teal", bg: "#07090e", accent: "#14b8a6" },
+    { id: "midnight", name: "Midnight Terminal", sub: "OLED Pitch-Black + Amber-Gold", bg: "#030407", accent: "#f59e0b" },
+    { id: "nordic", name: "Nordic Slate", sub: "Deep Navy Desk + Sky-Cyan", bg: "#0a101d", accent: "#38bdf8" },
+    { id: "cyber", name: "Cyber Violet", sub: "Quant Amethyst + Electric Neon", bg: "#090712", accent: "#a855f7" },
+    { id: "light", name: "Sunlit Ivory", sub: "Crisp Executive Light Mode", bg: "#f4f6fa", accent: "#0f766e" },
+  ];
+
   useEffect(() => {
-    const isLight = document.documentElement.classList.contains("light");
-    setTheme(isLight ? "light" : "dark");
+    const cls = document.documentElement.classList;
+    if (cls.contains("light")) setTheme("light");
+    else if (cls.contains("midnight")) setTheme("midnight");
+    else if (cls.contains("nordic")) setTheme("nordic");
+    else if (cls.contains("cyber")) setTheme("cyber");
+    else setTheme("obsidian");
   }, []);
 
-  const toggleTheme = () => {
-    const next = theme === "dark" ? "light" : "dark";
+  const applyTheme = (next: "obsidian" | "midnight" | "nordic" | "cyber" | "light") => {
     setTheme(next);
-    if (next === "light") {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.classList.add("light");
-    } else {
-      document.documentElement.classList.remove("light");
-      document.documentElement.classList.add("dark");
-    }
+    const all = ["dark", "obsidian", "midnight", "nordic", "cyber", "light"];
+    all.forEach((c) => document.documentElement.classList.remove(c));
+    document.documentElement.classList.add(next);
     try {
       localStorage.setItem("mg-theme", next);
     } catch {
@@ -92,6 +106,7 @@ export default function TopBar() {
         setIntegrityOpen(false);
         setAccountOpen(false);
         setAppsOpen(false);
+        setThemeMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
@@ -121,22 +136,22 @@ export default function TopBar() {
   return (
     <header
       ref={menuRef}
-      className="relative flex items-center gap-3 px-5 h-[60px] bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
+      className="relative flex items-center gap-2 px-3.5 h-[56px] w-full max-w-full bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
     >
       {/* Left: Clean Brand & Calm Live Status Pill */}
-      <div className="flex items-center gap-3.5 shrink-0">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2">
           <img
             src="/icon-192.png"
             alt="Market Grid"
-            className="w-8 h-8 rounded-lg shrink-0 border border-[var(--border)]"
+            className="w-7 h-7 rounded-lg shrink-0 border border-[var(--border)]"
           />
-          <span className="font-display text-[16px] font-bold tracking-tight text-[var(--text)]">
+          <span className="font-display text-[15px] font-bold tracking-tight text-[var(--text)] whitespace-nowrap">
             Market Grid
           </span>
         </div>
 
-        <div className={`hidden sm:flex items-center gap-2 px-3 py-1 rounded-full text-[11.5px] font-medium ${statusPillStyle}`}>
+        <div className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap ${statusPillStyle}`}>
           <span className="relative flex h-2 w-2">
             {nse.open && (
               <span className={`animate-ping absolute inline-flex h-full w-full rounded-full ${statusDotColor} opacity-75`} />
@@ -145,14 +160,14 @@ export default function TopBar() {
           </span>
           <span>{nse.label}</span>
           <span className="opacity-35">·</span>
-          <span className="font-mono text-[11px]">
+          <span className="font-mono text-[10.5px]">
             <ClockText tz="Asia/Kolkata" /> IST
           </span>
         </div>
       </div>
 
       {/* Center: Spacious Modern Command Search Bar */}
-      <div data-tour="search-bar" className="flex-1 min-w-[165px] max-w-sm mx-auto px-1">
+      <div data-tour="search-bar" className="flex-1 min-w-[140px] max-w-xs mx-auto px-1">
         <button
           onClick={() => setCommandOpen(true)}
           className="w-full min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer overflow-hidden"
@@ -179,7 +194,7 @@ export default function TopBar() {
       </div>
 
       {/* Right: Focus/Grid Toggle, Trade CTA, Theme, Markets, Data Audit, Download & Account */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0">
         {/* Focus Chart vs Multi-Panel Grid Mode Toggle */}
         <div
           data-tour="view-toggle"
@@ -218,12 +233,12 @@ export default function TopBar() {
             }
           }}
           title="Open Trade Lab & 10,000-Replay Time Machine"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--amber-soft)] border border-[var(--amber)]/35 text-[var(--amber)] hover:bg-[var(--amber)] hover:text-white text-[12px] font-semibold transition-all cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[var(--amber-soft)] border border-[var(--amber)]/35 text-[var(--amber)] hover:bg-[var(--amber)] hover:text-white text-[11.5px] font-semibold transition-all cursor-pointer whitespace-nowrap"
         >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+          <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-          <span>Trade Lab</span>
+          <span className="hidden xl:inline">Trade Lab</span>
         </button>
 
         {/* Interactive Guide / Tour Button */}
@@ -235,22 +250,90 @@ export default function TopBar() {
           <span>? Guide</span>
         </button>
 
-        {/* Light / Dark Mode Toggle */}
+        {/* Alerts & Intercepts Quick Launcher */}
         <button
-          onClick={toggleTheme}
-          title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-          className="p-2 rounded-lg bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-all cursor-pointer"
+          onClick={() => {
+            if (viewMode === "focus") {
+              setRightDrawer(rightDrawer === "alerts" ? null : "alerts");
+            } else {
+              addWidget("alerts");
+            }
+          }}
+          title="Open Smart Price & EMA Intercept Notifications"
+          className={`p-2 rounded-lg border transition-all cursor-pointer ${
+            viewMode === "focus" && rightDrawer === "alerts"
+              ? "bg-[var(--amber-soft)] border-[var(--amber)] text-[var(--amber)]"
+              : "bg-[var(--panel-2)] border-[var(--border)] hover:border-[var(--border-bright)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+          }`}
         >
-          {theme === "dark" ? (
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-          ) : (
-            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-            </svg>
-          )}
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
         </button>
+
+        {/* 5-Theme Studio Picker */}
+        <div className="relative">
+          <button
+            onClick={() => {
+              setThemeMenuOpen((v) => !v);
+              setMarketsMenuOpen(false);
+              setIntegrityOpen(false);
+              setAppsOpen(false);
+              setAccountOpen(false);
+            }}
+            title="Switch UI Theme (5 Signature Themes)"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[12px] font-semibold transition-all cursor-pointer ${
+              themeMenuOpen
+                ? "border-[var(--amber)] bg-[var(--amber-soft)] text-[var(--amber)]"
+                : "bg-[var(--panel-2)] border-[var(--border)] hover:border-[var(--border-bright)] text-[var(--text-secondary)] hover:text-[var(--text)]"
+            }`}
+          >
+            <span
+              className="w-3 h-3 rounded-full border border-white/30 shrink-0"
+              style={{ background: THEMES.find((t) => t.id === theme)?.accent ?? "#14b8a6" }}
+            />
+            <span className="hidden 2xl:inline">{THEMES.find((t) => t.id === theme)?.name.split(" ")[0]}</span>
+          </button>
+
+          {themeMenuOpen && (
+            <div className="absolute right-0 top-11 w-72 rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] shadow-2xl z-50 p-3 space-y-1.5">
+              <div className="flex items-center justify-between px-1 pb-1">
+                <span className="font-display text-[13px] font-bold text-[var(--text)]">Theme Studio</span>
+                <span className="text-[10px] font-mono text-[var(--amber)] font-semibold">5 THEMES</span>
+              </div>
+              {THEMES.map((t) => {
+                const activeT = theme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => {
+                      applyTheme(t.id);
+                      setThemeMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                      activeT
+                        ? "bg-[var(--amber-soft)] border-[var(--amber)]"
+                        : "bg-[var(--panel-2)]/60 border-transparent hover:border-[var(--border)]"
+                    }`}
+                  >
+                    <span
+                      className="w-7 h-7 rounded-lg border border-white/20 flex items-center justify-center shrink-0"
+                      style={{ background: t.bg }}
+                    >
+                      <span className="w-3 h-3 rounded-full" style={{ background: t.accent }} />
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-[12.5px] font-semibold text-[var(--text)]">{t.name}</div>
+                      <div className="text-[10.5px] text-[var(--text-dim)] truncate">{t.sub}</div>
+                    </div>
+                    {activeT && <span className="text-[var(--amber)] font-bold text-xs">✓</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         {/* Markets Selector */}
         <div className="relative">
@@ -308,7 +391,7 @@ export default function TopBar() {
         </div>
 
         {/* Data Verified Chip */}
-        <div className="relative hidden xl:block">
+        <div className="relative hidden 2xl:block">
           <button
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-medium transition-all cursor-pointer ${
               integrityOpen
@@ -404,7 +487,7 @@ export default function TopBar() {
             <svg className="w-3.5 h-3.5 text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            <span className="hidden lg:inline">Download</span>
+            <span className="hidden 2xl:inline">Download</span>
             <svg className={`w-3 h-3 opacity-60 transition-transform ${appsOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
             </svg>
@@ -417,7 +500,7 @@ export default function TopBar() {
                   Download Market Grid
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v3.4.0
+                  v4.0.0
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
@@ -426,7 +509,7 @@ export default function TopBar() {
 
               <div className="space-y-2">
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-Setup-3.4.0-win-x64.exe"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-Setup-4.0.0-win-x64.exe"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -440,7 +523,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Windows Desktop (.exe)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.4.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v4.0.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -448,7 +531,7 @@ export default function TopBar() {
                 </a>
 
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-v3.4.0-android.apk"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-v4.0.0-android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -462,7 +545,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Android App (.apk)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.4.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v4.0.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -483,11 +566,11 @@ export default function TopBar() {
         </div>
 
         {/* Customize Desk Button */}
-        <button className="term-btn shrink-0" onClick={() => setOnboardingOpen(true)}>
+        <button className="term-btn shrink-0" onClick={() => setOnboardingOpen(true)} title="Customize Markets & Watchlist">
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
           </svg>
-          <span className="hidden lg:inline">Customize</span>
+          <span className="hidden 2xl:inline">Customize</span>
         </button>
 
         {/* Google Sign-In / Synced Account Menu */}

@@ -13,16 +13,16 @@
   <a href="https://marketgrid-one.vercel.app">
     <img src="https://img.shields.io/badge/Launch%20Live%20Web%20App-marketgrid--one.vercel.app-14B8A6?style=for-the-badge&logo=vercel&logoColor=white" alt="Launch Market Grid Live" />
   </a>
-  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-Setup-3.4.0-win-x64.exe">
-    <img src="https://img.shields.io/badge/Download%20Windows-.exe%20v3.4.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows x64" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-Setup-4.0.0-win-x64.exe">
+    <img src="https://img.shields.io/badge/Download%20Windows-.exe%20v4.0.0-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Download Windows x64" />
   </a>
-  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-v3.4.0-android.apk">
-    <img src="https://img.shields.io/badge/Download%20Android-.apk%20v3.4.0-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Download Android APK" />
+  <a href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-v4.0.0-android.apk">
+    <img src="https://img.shields.io/badge/Download%20Android-.apk%20v4.0.0-3DDC84?style=for-the-badge&logo=android&logoColor=0F172A" alt="Download Android APK" />
   </a>
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Release-v3.4.0-0F766E?style=flat-square" alt="v3.4.0" />
+  <img src="https://img.shields.io/badge/Release-v4.0.0-0F766E?style=flat-square" alt="v4.0.0" />
   <img src="https://img.shields.io/badge/Cost-%240%20%E2%80%A2%20No%20Paid%20API%20Keys-10B981?style=flat-square" alt="Free" />
   <img src="https://img.shields.io/badge/Web-Next.js%2015-0F172A?style=flat-square&logo=nextdotjs" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Cloud%20Sync-Google%20Sign--In%20%2B%20Firestore-FFCA28?style=flat-square&logo=firebase&logoColor=0F172A" alt="Firebase" />
@@ -77,19 +77,21 @@ Every tool runs natively inside Market Grid across **Web**, **Windows Desktop**,
 ## Workspace &amp; Design Highlights
 
 - **Focus Chart Mode + Multi-Panel Grid Mode** — Launch directly into a distraction-free, full-bleed chart with a slim Right Icon Rail, slide-out tool drawers, and an expandable Bottom Drawer (`Paper Trading`, `NSE Screener`, `F&amp;O Options`, `Sector Heatmap`, `Insider &amp; Congress`, `Daily Recap`). Switch to the customizable **Multi-Panel Grid** in one click anytime.
-- **1-Click Light &amp; Dark Themes** — Switch effortlessly between **Deep Graphite Dark Mode** and **Crisp Sunlit Light Mode**, complete with theme-synced candlestick charts.
+- **1s / 1m / 5m / 15m / 30m / 1h / 4h Intraday Intervals &amp; Deep Wheel Zoom** — Scroll the mouse wheel over the chart to elongate down to every minute/second bar, scroll or drag the right price axis to stretch vertical price limits, toggle `%` / `log` / `auto` scales, and configure full **3-Tab EMA &amp; Indicator Settings (`Inputs` · `Style` · `Visibility`)** with multi-EMA support (`EMA 9`, `21`, `50`, `200`).
+- **Native Chrome, Windows &amp; Android Intercept Notifications** — Receive real Chrome browser popups, Windows 10/11 Action Center toasts, and Android system tray notifications + synthesized audio chimes when price intercepts your custom **EMA**, **VWAP**, **SuperTrend**, **Bollinger Bands**, **Auto S/R**, **PDH/PDL**, or drawn horizontal price levels.
+- **5 Signature UI Themes** — Switch instantly via **Theme Studio** between **Obsidian Mint**, **Midnight Terminal (OLED Amber-Gold)**, **Nordic Slate**, **Cyber Violet**, and **Sunlit Ivory (Light Mode)**, complete with theme-synced candlestick charts.
 - **India-First Data Engine** — Native `₹` (`Cr` / `Lakh`) and `IST` formatting, live **Nifty 50**, **Sensex**, **Bank Nifty**, **India VIX**, **USD/INR**, RBI rates, F&amp;O Option Chains, and cross-source data authenticity checks.
 - **Fast `⌘K` Command Palette** — Jump to any NSE, BSE, US, EU, or Crypto ticker from anywhere in the app.
 
 ---
 
-## Downloads (`v3.4.0`)
+## Downloads (`v4.0.0`)
 
 | Platform | Direct Download / Link | What's Included |
 | :--- | :--- | :--- |
 | **Web (Instant)** | [**marketgrid-one.vercel.app**](https://marketgrid-one.vercel.app) | Zero install, Edge-cached live APIs, Focus + Grid modes, all 11 trading tools, Google Sign-In &amp; Cloud Sync |
-| **Windows (x64)** | [**Market-Grid-Setup-3.4.0-win-x64.exe**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-Setup-3.4.0-win-x64.exe) | Self-contained desktop installer with native Google Sign-In, embedded API, all 11 trading tools &amp; optional Local GPU Ollama support |
-| **Android (APK)** | [**Market-Grid-v3.4.0-android.apk**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.4.0/Market-Grid-v3.4.0-android.apk) | Native Android app with Setup Radar, 10k Time Machine, Risk Checks, 1-click Paper Trade, Price Alerts, Trade Pilot &amp; Google Sync |
+| **Windows (x64)** | [**Market-Grid-Setup-4.0.0-win-x64.exe**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-Setup-4.0.0-win-x64.exe) | Self-contained desktop installer with native Google Sign-In, embedded API, all 11 trading tools &amp; optional Local GPU Ollama support |
+| **Android (APK)** | [**Market-Grid-v4.0.0-android.apk**](https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-v4.0.0-android.apk) | Native Android app with Setup Radar, 10k Time Machine, Risk Checks, 1-click Paper Trade, Price Alerts, Trade Pilot &amp; Google Sync |
 
 Browse all versions on [**GitHub Releases**](https://github.com/ChaitanyaVenky/Market-Grid/releases).
 
@@ -138,7 +140,7 @@ cd android && ./gradlew assembleRelease
 cd Web && npm install && npm run build
 cd ../Windows && npm install && npm run build
 ```
-Outputs `Windows/release/Market-Grid-Setup-3.4.0-win-x64.exe`.
+Outputs `Windows/release/Market-Grid-Setup-4.0.0-win-x64.exe`.
 
 ---
 

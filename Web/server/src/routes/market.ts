@@ -140,7 +140,16 @@ async function getQuotes(symbols: string[]): Promise<yahoo.Quote[]> {
     remaining = remaining.filter((s) => !fetched.has(s));
   }
 
-  // 4. US / Global Equities (Nasdaq -> Yahoo -> Yahoo Chart -> Stooq)
+  // 4. US / Global Equities (Yahoo v8 Direct Chart -> Nasdaq -> Yahoo v7 -> Stooq)
+  if (remaining.length > 0) {
+    const batch = remaining.slice(0, FALLBACK_PER_SYMBOL_CAP);
+    const results = await Promise.allSettled(batch.map((s) => yahoo.quoteFromChart(s)));
+    results.forEach((r, i) => {
+      if (r.status === "fulfilled") fetched.set(batch[i], r.value);
+    });
+    remaining = remaining.filter((s) => !fetched.has(s));
+  }
+
   if (remaining.length > 0) {
     const nasdaqResults = await Promise.allSettled(remaining.map((s) => nasdaq.quote(s)));
     nasdaqResults.forEach((r, i) => {
@@ -157,15 +166,6 @@ async function getQuotes(symbols: string[]): Promise<yahoo.Quote[]> {
     } catch {
       // fall through
     }
-  }
-
-  if (remaining.length > 0) {
-    const batch = remaining.slice(0, FALLBACK_PER_SYMBOL_CAP);
-    const results = await Promise.allSettled(batch.map((s) => yahoo.quoteFromChart(s)));
-    results.forEach((r, i) => {
-      if (r.status === "fulfilled") fetched.set(batch[i], r.value);
-    });
-    remaining = remaining.filter((s) => !fetched.has(s));
   }
 
   if (remaining.length > 0) {
@@ -189,6 +189,7 @@ async function getQuotes(symbols: string[]): Promise<yahoo.Quote[]> {
         const f = fundamentals.get(q.symbol);
         if (!f) continue;
         q.open = q.open ?? f.open;
+        q.marketCap = q.marketCap ?? f.marketCap ?? null;
         q.pe = q.pe ?? f.pe;
         q.eps = q.eps ?? f.eps;
         q.dividendYield = q.dividendYield ?? f.dividendYield;
@@ -228,29 +229,105 @@ marketRouter.get("/quotes", async (req, res) => {
 
 // ---- history / candles ----
 
+function aggregateCandles(candles: yahoo.Candle[], bucketSec: number): yahoo.Candle[] {
+  if (bucketSec <= 0 || candles.length === 0) return candles;
+  const out: yahoo.Candle[] = [];
+  let cur: yahoo.Candle | null = null;
+  let curBucket = -1;
+  for (const c of candles) {
+    const b = Math.floor(c.time / bucketSec) * bucketSec;
+    if (!cur || b !== curBucket) {
+      if (cur) out.push(cur);
+      curBucket = b;
+      cur = { time: b, open: c.open, high: c.high, low: c.low, close: c.close, volume: c.volume };
+    } else {
+      if (c.high > cur.high) cur.high = c.high;
+      if (c.low < cur.low) cur.low = c.low;
+      cur.close = c.close;
+      cur.volume += c.volume;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+function resolveYahooSpec(rangeKey: string, explicitInterval?: string): { range: string; interval: string; aggSec: number } {
+  if (explicitInterval) {
+    const iv = explicitInterval.trim();
+    const specs: Record<string, { range: string; interval: string; aggSec: number }> = {
+      "1s": { range: "1d", interval: "1m", aggSec: 0 },
+      "1m": { range: "5d", interval: "1m", aggSec: 0 },
+      "2m": { range: "1mo", interval: "2m", aggSec: 0 },
+      "3m": { range: "5d", interval: "1m", aggSec: 180 },
+      "5m": { range: "1mo", interval: "5m", aggSec: 0 },
+      "10m": { range: "1mo", interval: "5m", aggSec: 600 },
+      "15m": { range: "1mo", interval: "15m", aggSec: 0 },
+      "30m": { range: "1mo", interval: "30m", aggSec: 0 },
+      "45m": { range: "1mo", interval: "15m", aggSec: 2700 },
+      "1h": { range: "3mo", interval: "60m", aggSec: 0 },
+      "2h": { range: "6mo", interval: "60m", aggSec: 7200 },
+      "4h": { range: "1y", interval: "60m", aggSec: 14400 },
+      "1d": { range: "2y", interval: "1d", aggSec: 0 },
+      "1D": { range: "2y", interval: "1d", aggSec: 0 },
+      "1w": { range: "5y", interval: "1wk", aggSec: 0 },
+      "1W": { range: "5y", interval: "1wk", aggSec: 0 },
+      "1wk": { range: "5y", interval: "1wk", aggSec: 0 },
+      "1M": { range: "max", interval: "1mo", aggSec: 0 },
+      "1mo": { range: "max", interval: "1mo", aggSec: 0 },
+    };
+    if (specs[iv]) return specs[iv];
+  }
+  const yr = yahooRange(rangeKey);
+  return { ...yr, aggSec: 0 };
+}
+
 marketRouter.get("/history/:symbol", async (req, res) => {
   const symbol = req.params.symbol.toUpperCase();
   const rangeKey = String(req.query.range ?? "6M");
+  const explicitInterval = typeof req.query.interval === "string" ? req.query.interval.trim() : undefined;
   const cryptoBase = binance.extractCryptoBase(symbol);
+  const fastIntraday = explicitInterval && ["1s", "1m", "2m", "3m", "5m", "10m", "15m"].includes(explicitInterval);
+  const ttl = fastIntraday ? 6_000 : HISTORY_TTL;
+  const ySpec = resolveYahooSpec(rangeKey, explicitInterval);
+
   try {
-    const data = await cached(`history:${symbol}:${rangeKey}`, HISTORY_TTL, () =>
-      india.isIndianSymbol(symbol)
-        ? withFallback([
-            ["india-yahoo", () => india.getIndiaHistory(symbol, yahooRange(rangeKey).range, yahooRange(rangeKey).interval)],
-          ])
-        : cryptoBase
-        ? withFallback([
-            ["binance", () => binance.history(cryptoBase, rangeKey)],
-            ["yahoo", () => yahoo.history(`${cryptoBase}-USD`, yahooRange(rangeKey).range, yahooRange(rangeKey).interval)],
-          ])
-        : isVix(symbol)
-        ? vixHistory(rangeKey)
-        : withFallback([
-            ["nasdaq", () => nasdaq.history(symbol, rangeKey)],
-            ["yahoo", () => yahoo.history(symbol, yahooRange(rangeKey).range, yahooRange(rangeKey).interval)],
-            ["stooq", () => stooq.history(symbol)],
-          ])
-    );
+    const data = await cached(`history:${symbol}:${rangeKey}:${explicitInterval ?? "auto"}`, ttl, async () => {
+      if (india.isIndianSymbol(symbol)) {
+        const raw = await india.getIndiaHistory(symbol, ySpec.range, ySpec.interval);
+        return ySpec.aggSec > 0 ? aggregateCandles(raw, ySpec.aggSec) : raw;
+      }
+      if (cryptoBase) {
+        return withFallback([
+          ["binance", () => binance.history(cryptoBase, rangeKey, explicitInterval)],
+          [
+            "yahoo",
+            async () => {
+              const raw = await yahoo.history(`${cryptoBase}-USD`, ySpec.range, ySpec.interval);
+              return ySpec.aggSec > 0 ? aggregateCandles(raw, ySpec.aggSec) : raw;
+            },
+          ],
+        ]);
+      }
+      if (isVix(symbol)) return vixHistory(rangeKey);
+      return withFallback([
+        [
+          "yahoo-direct",
+          async () => {
+            const raw = await india.getIndiaHistory(symbol, ySpec.range, ySpec.interval);
+            return ySpec.aggSec > 0 ? aggregateCandles(raw, ySpec.aggSec) : raw;
+          },
+        ],
+        ["nasdaq", () => nasdaq.history(symbol, rangeKey)],
+        [
+          "yahoo",
+          async () => {
+            const raw = await yahoo.history(symbol, ySpec.range, ySpec.interval);
+            return ySpec.aggSec > 0 ? aggregateCandles(raw, ySpec.aggSec) : raw;
+          },
+        ],
+        ["stooq", () => stooq.history(symbol)],
+      ]);
+    });
     if (!Array.isArray(data) || data.length === 0) throw new Error("empty history from all providers");
     res.json(data);
   } catch (err) {
@@ -263,11 +340,13 @@ function yahooRange(rangeKey: string): { range: string; interval: string } {
     "1D": { range: "1d", interval: "5m" },
     "5D": { range: "5d", interval: "15m" },
     "1M": { range: "1mo", interval: "1h" },
+    "3M": { range: "3mo", interval: "1d" },
     "6M": { range: "6mo", interval: "1d" },
     YTD: { range: "ytd", interval: "1d" },
     "1Y": { range: "1y", interval: "1d" },
     "5Y": { range: "5y", interval: "1wk" },
     MAX: { range: "max", interval: "1mo" },
+    ALL: { range: "max", interval: "1mo" },
   };
   return map[rangeKey] ?? map["6M"];
 }

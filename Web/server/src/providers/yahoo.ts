@@ -175,12 +175,26 @@ export async function quotes(symbols: string[]): Promise<Quote[]> {
   }));
 }
 
-/** Quote fallback that works without crumb, using the chart endpoint's metadata. */
+/** Quote fallback that works without crumb, using direct v8 chart endpoints (query1 -> query2) independent of v7 crumb cooldown. */
 export async function quoteFromChart(symbol: string): Promise<Quote> {
-  const json = await yfetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`
-  );
-  const meta = json?.chart?.result?.[0]?.meta;
+  const endpoints = [
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`,
+    `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=1d`,
+  ];
+  let meta: any = null;
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": UA, Accept: "application/json" },
+      });
+      if (!res.ok) continue;
+      const json = await res.json();
+      meta = json?.chart?.result?.[0]?.meta;
+      if (meta) break;
+    } catch {
+      // try next endpoint
+    }
+  }
   if (!meta) throw new Error("yahoo chart: no meta for " + symbol);
   const price = n(meta.regularMarketPrice);
   const prev = n(meta.chartPreviousClose ?? meta.previousClose);

@@ -1,39 +1,123 @@
 @import "tailwindcss";
 
-:root {
-  /* Enterprise Graphite Dark Theme (Stitch Design System) */
-  --bg: #0a0d14;
-  --panel: #111520;
-  --panel-2: #171c2b;
-  --panel-hover: #1e2538;
-  --border: #22293a;
-  --border-bright: #33405c;
-  --row-divider: #1b2232;
-  /* Primary Brand Accent: Crisp Mint-Teal (replaces blue in Dark Mode for an ultra-modern wealth/trading look) */
+:root,
+html.obsidian {
+  /* 1. Obsidian Mint — Signature Carbon Dark + Electric Mint-Teal */
+  --bg: #07090e;
+  --panel: #0e121b;
+  --panel-2: #141a27;
+  --panel-hover: #1b2335;
+  --border: #1e2638;
+  --border-bright: #2e3b56;
+  --row-divider: #161d2c;
   --amber: #14b8a6;
   --amber-hover: #0d9488;
   --amber-dim: #0f766e;
   --amber-soft: rgba(20, 184, 166, 0.14);
   --up: #10b981;
   --up-soft: rgba(16, 185, 129, 0.14);
-  --down: #ef4444;
-  --down-soft: rgba(239, 68, 68, 0.14);
+  --down: #f43f5e;
+  --down-soft: rgba(244, 63, 94, 0.14);
   --accent-blue: #38bdf8;
   --accent-blue-soft: rgba(56, 189, 248, 0.14);
   --text: #f8fafc;
   --text-secondary: #94a3b8;
   --text-dim: #64748b;
-  --chart-bg: #0d111a;
-  --chart-grid: rgba(34, 41, 58, 0.55);
-  --glass-bg: rgba(17, 21, 32, 0.92);
-  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --chart-bg: #090c13;
+  --chart-grid: rgba(30, 38, 56, 0.55);
+  --glass-bg: rgba(14, 18, 27, 0.94);
+  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55);
   --font-display: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-sans: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "SF Mono", "Menlo", "Consolas", monospace;
 }
 
+html.midnight {
+  /* 2. Midnight Terminal — OLED Pitch-Black + Institutional Amber-Gold */
+  --bg: #030407;
+  --panel: #090c12;
+  --panel-2: #10151f;
+  --panel-hover: #171e2c;
+  --border: #1a2130;
+  --border-bright: #2c374f;
+  --row-divider: #121722;
+  --amber: #f59e0b;
+  --amber-hover: #d97706;
+  --amber-dim: #b45309;
+  --amber-soft: rgba(245, 158, 11, 0.15);
+  --up: #22c55e;
+  --up-soft: rgba(34, 197, 94, 0.14);
+  --down: #ef4444;
+  --down-soft: rgba(239, 68, 68, 0.14);
+  --accent-blue: #60a5fa;
+  --accent-blue-soft: rgba(96, 165, 250, 0.14);
+  --text: #f9fafb;
+  --text-secondary: #9ca3af;
+  --text-dim: #6b7280;
+  --chart-bg: #04060a;
+  --chart-grid: rgba(255, 255, 255, 0.045);
+  --glass-bg: rgba(9, 12, 18, 0.95);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.72);
+}
+
+html.nordic {
+  /* 3. Nordic Slate — Deep Midnight Navy + Electric Sky-Cyan */
+  --bg: #0a101d;
+  --panel: #101829;
+  --panel-2: #162137;
+  --panel-hover: #1e2c48;
+  --border: #21304d;
+  --border-bright: #334973;
+  --row-divider: #18243c;
+  --amber: #38bdf8;
+  --amber-hover: #0284c7;
+  --amber-dim: #0369a1;
+  --amber-soft: rgba(56, 189, 248, 0.15);
+  --up: #2dd4bf;
+  --up-soft: rgba(45, 212, 191, 0.14);
+  --down: #fb7185;
+  --down-soft: rgba(251, 113, 133, 0.14);
+  --accent-blue: #818cf8;
+  --accent-blue-soft: rgba(129, 140, 248, 0.14);
+  --text: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-dim: #64748b;
+  --chart-bg: #0c1322;
+  --chart-grid: rgba(51, 73, 115, 0.35);
+  --glass-bg: rgba(16, 24, 41, 0.94);
+  --shadow-float: 0 14px 36px rgba(3, 7, 18, 0.6);
+}
+
+html.cyber {
+  /* 4. Cyber Violet — Modern Quant Amethyst + Neon Violet/Cyan */
+  --bg: #090712;
+  --panel: #110e20;
+  --panel-2: #19152e;
+  --panel-hover: #221c3d;
+  --border: #272046;
+  --border-bright: #3e336e;
+  --row-divider: #1c1733;
+  --amber: #a855f7;
+  --amber-hover: #9333ea;
+  --amber-dim: #7e22ce;
+  --amber-soft: rgba(168, 85, 247, 0.16);
+  --up: #22d3ee;
+  --up-soft: rgba(34, 211, 238, 0.14);
+  --down: #f43f5e;
+  --down-soft: rgba(244, 63, 94, 0.15);
+  --accent-blue: #38bdf8;
+  --accent-blue-soft: rgba(56, 189, 248, 0.14);
+  --text: #faf5ff;
+  --text-secondary: #a79bc2;
+  --text-dim: #756894;
+  --chart-bg: #0b0916;
+  --chart-grid: rgba(62, 51, 110, 0.35);
+  --glass-bg: rgba(17, 14, 32, 0.95);
+  --shadow-float: 0 14px 38px rgba(4, 2, 12, 0.65);
+}
+
 html.light {
-  /* Crisp Sunlit Enterprise Light Theme */
+  /* 5. Sunlit Ivory — Crisp Executive Paper Light Theme */
   --bg: #f4f6fa;
   --panel: #ffffff;
   --panel-2: #f8fafc;
@@ -56,7 +140,7 @@ html.light {
   --text-dim: #475569;
   --chart-bg: #ffffff;
   --chart-grid: rgba(226, 232, 240, 0.8);
-  --glass-bg: rgba(255, 255, 255, 0.95);
+  --glass-bg: rgba(255, 255, 255, 0.96);
   --shadow-float: 0 12px 32px rgba(15, 23, 42, 0.12);
 }
 
@@ -67,6 +151,8 @@ body {
   font-family: var(--font-sans);
   font-size: 13.5px;
   line-height: 1.5;
+  width: 100%;
+  max-width: 100vw;
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

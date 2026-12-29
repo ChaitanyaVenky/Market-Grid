@@ -1,6 +1,256 @@
 import type { Candle } from "./api";
 import { ema, rsi, sma, type Point } from "./indicators";
 
+export type IndicatorSource = "close" | "open" | "high" | "low" | "hl2" | "hlc3" | "ohlc4" | "volume";
+export type SmoothingType = "None" | "SMA" | "EMA" | "RMA" | "WMA";
+export type LinePattern = "solid" | "dashed" | "dotted";
+
+export type TimeframeVisibility = {
+  seconds: boolean;
+  minutes: boolean;
+  hours: boolean;
+  days: boolean;
+  weeksMonths: boolean;
+};
+
+export type IndicatorConfig = {
+  instanceId: string;
+  baseType: string;
+  visible: boolean;
+  length: number;
+  source: IndicatorSource;
+  smoothing: SmoothingType;
+  smoothingLength: number;
+  stdDev?: number;
+  basisMa?: "SMA" | "EMA" | "RMA" | "WMA";
+  mult?: number;
+  upperBand?: number;
+  lowerBand?: number;
+  color: string;
+   secondaryColor?: string;
+  lineWidth: 1 | 2 | 3 | 4;
+  lineStyle: LinePattern;
+  opacity: number; // 10..100
+  showPriceLine: boolean;
+  showLastValue: boolean;
+  precision: "auto" | number;
+  offset: number; // -50..50 bars
+  showInLegend: boolean;
+  tfVisibility: TimeframeVisibility;
+};
+
+export const DEFAULT_TF_VISIBILITY: TimeframeVisibility = {
+  seconds: true,
+  minutes: true,
+  hours: true,
+  days: true,
+  weeksMonths: true,
+};
+
+export function isVisibleOnInterval(tf: TimeframeVisibility | undefined, interval: string): boolean {
+  if (!tf) return true;
+  if (interval.endsWith("s")) return tf.seconds;
+  if (interval.endsWith("m")) return tf.minutes;
+  if (interval.endsWith("h")) return tf.hours;
+  if (interval === "1d" || interval === "1D") return tf.days;
+  return tf.weeksMonths;
+}
+
+export function hexWithOpacity(hex: string, opacityPct: number): string {
+  const pct = Math.max(5, Math.min(100, opacityPct));
+  if (pct >= 99 || !hex.startsWith("#") || (hex.length !== 7 && hex.length !== 4)) return hex;
+  let r = 20, g = 184, b = 166;
+  if (hex.length === 7) {
+    r = parseInt(hex.slice(1, 3), 16);
+    g = parseInt(hex.slice(3, 5), 16);
+    b = parseInt(hex.slice(5, 7), 16);
+  } else if (hex.length === 4) {
+    r = parseInt(hex[1]! + hex[1]!, 16);
+    g = parseInt(hex[2]! + hex[2]!, 16);
+    b = parseInt(hex[3]! + hex[3]!, 16);
+  }
+  return `rgba(${r}, ${g}, ${b}, ${(pct / 100).toFixed(2)})`;
+}
+
+export function extractSource(c: Candle, src: IndicatorSource = "close"): number {
+  switch (src) {
+    case "open": return c.open;
+    case "high": return c.high;
+    case "low": return c.low;
+    case "hl2": return (c.high + c.low) / 2;
+    case "hlc3": return (c.high + c.low + c.close) / 3;
+    case "ohlc4": return (c.open + c.high + c.low + c.close) / 4;
+    case "volume": return c.volume || 0;
+    default: return c.close;
+  }
+}
+
+function calcMaArray(values: number[], length: number, mode: "SMA" | "EMA" | "RMA" | "WMA"): number[] {
+  const p = Math.max(1, Math.round(length));
+  const out = new Array<number>(values.length).fill(NaN);
+  if (values.length < p) return out;
+
+  if (mode === "SMA") {
+    let sum = 0;
+    for (let i = 0; i < values.length; i++) {
+      sum += values[i]!;
+      if (i >= p) sum -= values[i - p]!;
+      if (i >= p - 1) out[i] = sum / p;
+    }
+    return out;
+  }
+
+  if (mode === "WMA") {
+    const denom = (p * (p + 1)) / 2;
+    for (let i = p - 1; i < values.length; i++) {
+      let sum = 0;
+      for (let j = 0; j < p; j++) sum += values[i - j]! * (p - j);
+      out[i] = sum / denom;
+    }
+    return out;
+  }
+
+  // EMA or RMA (Wilder's)
+  const alpha = mode === "EMA" ? 2 / (p + 1) : 1 / p;
+  let prev = 0;
+  for (let i = 0; i < p; i++) prev += values[i]!;
+  prev /= p;
+  out[p - 1] = prev;
+  for (let i = p; i < values.length; i++) {
+    prev = values[i]! * alpha + prev * (1 - alpha);
+    out[i] = prev;
+  }
+  return out;
+}
+
+export function applySmoothing(points: Point[], mode: SmoothingType, length: number): Point[] {
+  if (mode === "None" || points.length < Math.max(2, length)) return points;
+  const vals = points.map((p) => p.value);
+  const smoothed = calcMaArray(vals, length, mode);
+  const out: Point[] = [];
+  for (let i = 0; i < points.length; i++) {
+    if (isFinite(smoothed[i]!)) out.push({ time: points[i]!.time, value: smoothed[i]! });
+  }
+  return out;
+}
+
+export function applyBarOffset(points: Point[], candles: Candle[], offsetBars: number): Point[] {
+  const off = Math.round(offsetBars || 0);
+  if (off === 0 || points.length === 0 || candles.length < 2) return points;
+  const idxByTime = new Map<number, number>();
+  candles.forEach((c, idx) => idxByTime.set(c.time, idx));
+  const stepSec = Math.max(1, candles[candles.length - 1]!.time - candles[candles.length - 2]!.time);
+  const out: Point[] = [];
+  const usedTimes = new Set<number>();
+
+  for (const pt of points) {
+    const idx = idxByTime.get(pt.time);
+    if (idx === undefined) continue;
+    const targetIdx = idx + off;
+    let t: number;
+    if (targetIdx >= 0 && targetIdx < candles.length) {
+      t = candles[targetIdx]!.time;
+    } else if (targetIdx >= candles.length) {
+      t = candles[candles.length - 1]!.time + (targetIdx - (candles.length - 1)) * stepSec;
+    } else {
+      t = candles[0]!.time + targetIdx * stepSec;
+    }
+    if (!usedTimes.has(t)) {
+      usedTimes.add(t);
+      out.push({ time: t, value: pt.value });
+    }
+  }
+  return out.sort((a, b) => a.time - b.time);
+}
+
+/** Configurable Moving Average (EMA / SMA / HMA / RMA / WMA) with Source, Smoothing & Offset. */
+export function computeConfigurableMa(
+  candles: Candle[],
+  opts: {
+    mode: "EMA" | "SMA" | "HMA" | "RMA" | "WMA";
+    length: number;
+    source?: IndicatorSource;
+    smoothing?: SmoothingType;
+    smoothingLength?: number;
+    offset?: number;
+  }
+): Point[] {
+  if (candles.length === 0) return [];
+  const src = opts.source ?? "close";
+  const len = Math.max(1, Math.round(opts.length));
+
+  let pts: Point[] = [];
+  if (opts.mode === "HMA") {
+    const customCandles = src === "close" ? candles : candles.map((c) => ({ ...c, close: extractSource(c, src) }));
+    pts = hma(customCandles, len);
+  } else {
+    const vals = candles.map((c) => extractSource(c, src));
+    const arr = calcMaArray(vals, len, opts.mode);
+    for (let i = 0; i < candles.length; i++) {
+      if (isFinite(arr[i]!)) pts.push({ time: candles[i]!.time, value: arr[i]! });
+    }
+  }
+  if (opts.smoothing && opts.smoothing !== "None") {
+    pts = applySmoothing(pts, opts.smoothing, opts.smoothingLength ?? 14);
+  }
+  if (opts.offset) {
+    pts = applyBarOffset(pts, candles, opts.offset);
+  }
+  return pts;
+}
+
+/** Configurable RSI with custom Length, Source & Smoothing line. */
+export function computeConfigurableRsi(
+  candles: Candle[],
+  opts: { length: number; source?: IndicatorSource; smoothing?: SmoothingType; smoothingLength?: number }
+): { rsi: Point[]; smoothed: Point[] | null } {
+  const src = opts.source ?? "close";
+  const len = Math.max(2, Math.round(opts.length || 14));
+  const custom = src === "close" ? candles : candles.map((c) => ({ ...c, close: extractSource(c, src) }));
+  const r = rsi(custom, len);
+  const smoothed =
+    opts.smoothing && opts.smoothing !== "None"
+      ? applySmoothing(r, opts.smoothing, opts.smoothingLength ?? 14)
+      : null;
+  return { rsi: r, smoothed };
+}
+
+/** Configurable Bollinger Bands (Length, StdDev, Source, Basis MA, Offset). */
+export function computeConfigurableBollinger(
+  candles: Candle[],
+  opts: { length: number; stdDev: number; source?: IndicatorSource; basisMa?: "SMA" | "EMA" | "RMA" | "WMA"; offset?: number }
+) {
+  const len = Math.max(2, Math.round(opts.length || 20));
+  const mult = opts.stdDev ?? 2;
+  const src = opts.source ?? "close";
+  const vals = candles.map((c) => extractSource(c, src));
+  const basisArr = calcMaArray(vals, len, opts.basisMa ?? "SMA");
+  const upper: Point[] = [];
+  const middle: Point[] = [];
+  const lower: Point[] = [];
+
+  for (let i = len - 1; i < candles.length; i++) {
+    const b = basisArr[i]!;
+    if (!isFinite(b)) continue;
+    let variance = 0;
+    for (let j = i - len + 1; j <= i; j++) {
+      const d = vals[j]! - b;
+      variance += d * d;
+    }
+    const sd = Math.sqrt(variance / len);
+    const t = candles[i]!.time;
+    middle.push({ time: t, value: b });
+    upper.push({ time: t, value: b + mult * sd });
+    lower.push({ time: t, value: b - mult * sd });
+  }
+  const off = opts.offset ?? 0;
+  return {
+    upper: off ? applyBarOffset(upper, candles, off) : upper,
+    middle: off ? applyBarOffset(middle, candles, off) : middle,
+    lower: off ? applyBarOffset(lower, candles, off) : lower,
+  };
+}
+
 /** Hull Moving Average (HMA) — ultra-low lag moving average. */
 export function hma(candles: Candle[], period = 20): Point[] {
   if (candles.length < period) return [];
