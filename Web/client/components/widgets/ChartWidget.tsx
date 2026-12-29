@@ -646,7 +646,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           </button>
 
           {pickerOpen && (
-            <div className="absolute left-0 top-9 w-[340px] max-h-[420px] rounded-2xl glass-surface z-50 flex flex-col overflow-hidden shadow-xl">
+            <div className="absolute left-0 top-9 w-[340px] max-h-[420px] rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] z-50 flex flex-col overflow-hidden shadow-2xl">
               <div className="p-2.5 border-b border-[var(--border)] flex items-center gap-2">
                 <input
                   value={pickerSearch}
@@ -741,7 +741,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
               <span className="text-[var(--text-dim)]">
                 C <span className={legend.close >= legend.open ? "up font-semibold" : "down font-semibold"}>{fmt(legend.close)}</span>
               </span>
-              <span className="text-[var(--text-dim)]">Vol <span className="text-[var(--accent-blue)]">{fmtBig(legend.volume)}</span></span>
+              <span className="text-[var(--text-dim)]">Vol <span className="text-[var(--accent-blue)]">{legend.volume < 1000 ? legend.volume.toFixed(2) : fmtBig(legend.volume)}</span></span>
             </div>
             {indicatorRows.length > 0 && (
               <div className="flex gap-3 flex-wrap text-[10.5px]">

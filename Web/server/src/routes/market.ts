@@ -346,6 +346,18 @@ marketRouter.get("/econ-calendar", async (req, res) => {
 marketRouter.get("/options/:symbol", async (req, res) => {
   const symbol = req.params.symbol.toUpperCase();
   const expiry = req.query.expiry ? String(req.query.expiry) : undefined;
+  if (binance.extractCryptoBase(symbol)) {
+    return res.json({
+      symbol,
+      underlyingPrice: null,
+      expirationDates: [],
+      selectedDate: null,
+      calls: [],
+      puts: [],
+      pcr: null,
+      note: "F&O Option Chains apply to NSE/BSE & US equities (e.g. RELIANCE, NIFTY, AAPL). Spot Crypto trades 24/7.",
+    });
+  }
   try {
     const data = await cached(`options:${symbol}:${expiry ?? "front"}`, 60_000, () =>
       india.isIndianSymbol(symbol)

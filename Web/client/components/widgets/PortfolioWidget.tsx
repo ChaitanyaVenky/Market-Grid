@@ -166,6 +166,8 @@ export default function PortfolioWidget() {
     { marketValue: 0, cost: 0, realized: 0 }
   );
   const unrealized = totals.marketValue - totals.cost;
+  const summaryCcy =
+    positions.length > 0 && positions.every((p) => !isIndianSymbol(p.symbol)) ? "USD" : "INR";
 
   return (
     <div className="flex flex-col h-full">
@@ -232,21 +234,21 @@ export default function PortfolioWidget() {
         <div className="p-2.5 rounded-xl bg-[var(--panel-2)]/70 border border-[var(--border)]">
           <div className="text-[10.5px] text-[var(--text-dim)] font-medium">Total Value</div>
           <div className="font-mono font-bold text-[15px] text-[var(--text)] mt-0.5 truncate">
-            {fmt(totals.marketValue, 2, "INR")}
+            {fmt(totals.marketValue, 2, summaryCcy)}
           </div>
         </div>
         <div className="p-2.5 rounded-xl bg-[var(--panel-2)]/70 border border-[var(--border)]">
           <div className="text-[10.5px] text-[var(--text-dim)] font-medium">Unrealized P&amp;L</div>
           <div className={`font-mono font-bold text-[15px] mt-0.5 truncate ${pctClass(unrealized)}`}>
             {unrealized >= 0 ? "+" : ""}
-            {fmt(unrealized, 2, "INR")}
+            {fmt(unrealized, 2, summaryCcy)}
           </div>
         </div>
         <div className="p-2.5 rounded-xl bg-[var(--panel-2)]/70 border border-[var(--border)]">
           <div className="text-[10.5px] text-[var(--text-dim)] font-medium">Realized P&amp;L</div>
           <div className={`font-mono font-bold text-[15px] mt-0.5 truncate ${pctClass(totals.realized)}`}>
             {totals.realized >= 0 ? "+" : ""}
-            {fmt(totals.realized, 2, "INR")}
+            {fmt(totals.realized, 2, summaryCcy)}
           </div>
         </div>
       </div>

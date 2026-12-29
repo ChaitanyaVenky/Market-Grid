@@ -6,6 +6,18 @@ import { detectMarket, formatDisplaySymbol } from "@openterminal/shared";
 import { apiGet, type SearchResult } from "../lib/api";
 import { useTerminal } from "../store/terminal";
 
+const SPOT_CRYPTO_CATALOG: SearchResult[] = [
+  { symbol: "BTC", name: "Bitcoin (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "ETH", name: "Ethereum (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "SOL", name: "Solana (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "BNB", name: "BNB (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "XRP", name: "XRP (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "DOGE", name: "Dogecoin (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "ADA", name: "Cardano (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "AVAX", name: "Avalanche (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+  { symbol: "LINK", name: "Chainlink (24/7 Live 1s WS)", exchange: "CRYPTO", type: "SPOT", market: "crypto" },
+];
+
 export default function CommandPalette() {
   const open = useTerminal((s) => s.commandOpen);
   const setOpen = useTerminal((s) => s.setCommandOpen);
@@ -25,11 +37,22 @@ export default function CommandPalette() {
     staleTime: 300_000,
   });
 
-  const primaryResults = results.filter((r) => {
-    const m = r.market ?? detectMarket(r.symbol, r.exchange);
-    if (m === "in") return true;
-    return enabledMarkets[m];
-  });
+  const qNorm = query.trim().toLowerCase().replace(/(-usd|usdt|\/usd)$/i, "");
+  const cryptoMatches =
+    qNorm.length > 0
+      ? SPOT_CRYPTO_CATALOG.filter(
+          (c) => c.symbol.toLowerCase().includes(qNorm) || c.name.toLowerCase().includes(qNorm)
+        )
+      : [];
+
+  const primaryResults = [
+    ...cryptoMatches,
+    ...results.filter((r) => {
+      const m = r.market ?? detectMarket(r.symbol, r.exchange);
+      if (m === "in") return true;
+      return enabledMarkets[m];
+    }),
+  ];
   const onDemandResults = results.filter((r) => !primaryResults.includes(r));
   const ordered = [...primaryResults, ...onDemandResults];
 

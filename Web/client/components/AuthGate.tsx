@@ -49,24 +49,24 @@ export function LoginPromptModal() {
 
   const features = [
     {
-      title: "Daily Cloud Sync",
-      desc: "Your watchlist, portfolio trades, and P&L stay saved to your Google account every day.",
+      title: "Live Market Feed Cadence",
+      desc: "Crypto (BTC, ETH, SOL) streams every 1 second via live WebSocket (0s delay). NSE/BSE & US stocks auto-refresh every 3s from free public feeds (~15m exchange delay).",
     },
     {
-      title: "India-First + Global Markets",
-      desc: "Live NSE/BSE equities, Nifty 50, Sensex, US/EU stocks, and 24/7 Crypto.",
+      title: "28 Pro Indicators + 11 Built-In Trading Tools",
+      desc: "SuperTrend, Ichimoku, VWAP Bands, CVD, 10k Time Machine, 2-Line PDH/PDL Backtester, Setup Radar, Price Alerts & US Congress PTRs.",
     },
     {
-      title: "Private & Isolated",
-      desc: "Strict per-user Firestore security rules keep your data visible only to you.",
+      title: "Daily Cloud Sync (Private & Isolated)",
+      desc: "Sign in with Google to save your watchlist, alerts, and paper portfolio permanently across Web, Windows & Android.",
     },
   ];
 
   return (
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="w-full max-w-[440px] bg-[var(--panel)] border border-[var(--border-bright)] rounded-2xl overflow-hidden shadow-2xl">
+      <div className="w-full max-w-[460px] bg-[var(--panel)] border border-[var(--border-bright)] rounded-2xl overflow-hidden shadow-2xl">
         {/* Top Brand Banner */}
-        <div className="px-6 pt-6 pb-5 border-b border-[var(--border)] bg-[var(--panel-2)]">
+        <div className="px-6 pt-5 pb-4 border-b border-[var(--border)] bg-[var(--panel-2)]">
           <div className="flex items-center gap-3.5">
             <img
               src="/icon-192.png"
@@ -79,11 +79,11 @@ export function LoginPromptModal() {
                   Market Grid
                 </h2>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v2.0
+                  v3.4
                 </span>
               </div>
               <p className="text-[12.5px] text-[var(--text-secondary)] mt-0.5">
-                India-First Market Terminal &amp; Portfolio Desk
+                India-First Market Terminal &amp; Quant Trading Desk
               </p>
             </div>
           </div>

@@ -6,6 +6,7 @@ import {
   analyzeKeyLevels,
   buildTradePlan,
   formatDisplaySymbol,
+  isCryptoSymbol,
   isIndianSymbol,
   runTimeMachine,
   runTwoLineBacktest,
@@ -90,7 +91,9 @@ export default function TradeLabWidget() {
   const qc = useQueryClient();
 
   const isIndia = isIndianSymbol(activeSymbol);
+  const isCrypto = isCryptoSymbol(activeSymbol);
   const ccy = isIndia ? "INR" : "USD";
+  const unitLabel = isCrypto ? "units" : "shares";
 
   const { data: candles = [], isLoading } = useQuery({
     queryKey: ["history", activeSymbol, "6M"],
@@ -131,7 +134,11 @@ export default function TradeLabWidget() {
       ? lastClose >= keyLevels.orbHigh
       : lastClose <= keyLevels.orbLow
     : false;
-  const flatByLabel = isIndia ? "15:15 IST (NSE Close 15:30)" : "15:45 ET (US Close 16:00)";
+  const flatByLabel = isCrypto
+    ? "24/7 Market (No Close)"
+    : isIndia
+    ? "15:15 IST (NSE Close 15:30)"
+    : "15:45 ET (US Close 16:00)";
 
   const numEntry = Number(entry) || 0;
   const numStop = Number(stop) || 0;
@@ -267,7 +274,7 @@ export default function TradeLabWidget() {
   }
 
   return (
-    <div className="p-3.5 space-y-3.5 text-[12.5px]">
+    <div className="p-3.5 pb-10 space-y-3.5 text-[12.5px]">
       {/* Header & Side Switcher */}
       <div className="flex items-center justify-between gap-2">
         <div>
@@ -310,7 +317,9 @@ export default function TradeLabWidget() {
             <span>
               Rule: {side === "LONG" ? `Close ≥ ${fmt(keyLevels.orbHigh, 2, ccy)}` : `Close ≤ ${fmt(keyLevels.orbLow, 2, ccy)}`}
             </span>
-            <span className="font-mono text-[10.5px] text-[var(--text-dim)]">Flat by {flatByLabel.split(" ")[0]} {flatByLabel.split(" ")[1]}</span>
+            <span className="font-mono text-[10.5px] text-[var(--text-dim)]">
+              {isCrypto ? "24/7 Live" : `Flat by ${flatByLabel.split(" ")[0]} ${flatByLabel.split(" ")[1]}`}
+            </span>
           </div>
         </div>
       )}
@@ -556,7 +565,7 @@ export default function TradeLabWidget() {
                 Confirm Paper {side === "LONG" ? "BUY" : "SELL"} Order
               </div>
               <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                Paper {side === "LONG" ? "BUY" : "SELL"} <strong>{plan.recommendedShares} shares</strong> of{" "}
+                Paper {side === "LONG" ? "BUY" : "SELL"} <strong>{plan.recommendedShares} {unitLabel}</strong> of{" "}
                 <strong>{formatDisplaySymbol(activeSymbol)}</strong> at <strong>{fmt(numEntry, 2, ccy)}</strong>{" "}
                 (Stop {fmt(numStop, 2, ccy)}, Target {fmt(numTarget, 2, ccy)}, Max Loss {fmt(plan.maxLossAmount, 0, ccy)}).
                 Nothing executes without your explicit yes.

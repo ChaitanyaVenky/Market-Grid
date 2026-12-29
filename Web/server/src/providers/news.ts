@@ -11,6 +11,16 @@ export type NewsItem = {
 const parser = new XMLParser({ ignoreAttributes: false });
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36";
 
+function decodeEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ");
+}
+
 async function fetchRss(url: string, publisher: string, symbol: string | null): Promise<NewsItem[]> {
   const res = await fetch(url, { headers: { "User-Agent": UA } });
   if (!res.ok) throw new Error(`rss ${res.status} ${url}`);
@@ -21,9 +31,9 @@ async function fetchRss(url: string, publisher: string, symbol: string | null): 
   return list
     .filter((i: any) => i?.title && i?.link)
     .map((i: any) => ({
-      title: String(i.title),
+      title: decodeEntities(String(i.title)),
       link: String(i.link),
-      publisher: i.source?.["#text"] ?? publisher,
+      publisher: decodeEntities(String(i.source?.["#text"] ?? publisher)),
       publishedAt: i.pubDate ? new Date(i.pubDate).toISOString() : null,
       symbol,
     }));

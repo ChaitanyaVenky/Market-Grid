@@ -13,7 +13,7 @@ type TourStep = {
   action?: () => void;
 };
 
-const TOUR_STORAGE_KEY = "marketgrid_tour_seen_v33";
+const TOUR_STORAGE_KEY = "marketgrid_tour_seen_v34";
 
 export default function GuidedTour() {
   const { user, promptDismissed } = useAuth();
@@ -29,10 +29,10 @@ export default function GuidedTour() {
   const steps: TourStep[] = [
     {
       id: "welcome",
-      title: "Welcome to Market Grid v3.3",
-      whereToClick: "Follow this 60-second walkthrough (reopen anytime via the 'Guide' button in the top bar).",
+      title: "Welcome to Market Grid v3.4",
+      whereToClick: "Follow this quick guide (reopen anytime via '? Guide' in the top bar).",
       whatYouGet:
-        "See where every pro feature lives: live streaming charts, 28 indicators, 10,000-Replay Time Machine, 2-Line PDH/PDL Backtester, Setup Radar, Price Alerts, Trade Pilot, and US Congress Filings.",
+        "Live Feed Cadence: Crypto (BTC/ETH/SOL) streams every 1 second via live WebSocket (0s delay); NSE/BSE & US stocks auto-refresh every 3s from free public feeds (~15m exchange delay). Let's tour where every tool lives!",
     },
     {
       id: "search",
