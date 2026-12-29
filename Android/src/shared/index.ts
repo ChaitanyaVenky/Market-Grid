@@ -8,3 +8,4 @@ export * from "./api";
 export * from "./timeMachine";
 export * from "./tradePlanner";
 export * from "./setupScanner";
+export * from "./strategyBacktest";

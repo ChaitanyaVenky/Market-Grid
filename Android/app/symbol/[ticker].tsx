@@ -15,6 +15,7 @@ import {
   formatDisplaySymbol,
   isIndianSymbol,
   runTimeMachine,
+  runTwoLineBacktest,
   suggestBracket,
   type Candle,
   type NewsItem,
@@ -153,7 +154,13 @@ export default function SymbolScreen() {
       horizonBars: 20,
       simulations: 10000,
     });
-    return { levels, bracket, plan, sim };
+    const twoLine = runTwoLineBacktest({
+      bars: candles,
+      rrRatio: 3,
+      frictionBps: 15,
+      maxDailyStops: 2,
+    });
+    return { levels, bracket, plan, sim, twoLine };
   }, [histQ.data, direction, isIndia]);
 
   return (
@@ -341,6 +348,24 @@ export default function SymbolScreen() {
                       </Text>
                       <Text style={[styles.statVal, { color: C.down }]}>
                         Stop {quantAnalysis.sim.stopHitPct.toFixed(1)}%
+                      </Text>
+                    </View>
+                  </Card>
+
+                  {/* Two-Line PDH/PDL Strategy Backtest with Friction */}
+                  <Card>
+                    <View style={styles.simHeader}>
+                      <Text style={styles.simTitle}>2-Line PDH/PDL Backtest (1:3 · 15bps)</Text>
+                      <Text style={[styles.simBadge, { color: C.amber }]}>
+                        {quantAnalysis.twoLine.totalTrades} trades
+                      </Text>
+                    </View>
+                    <View style={styles.oddsLegend}>
+                      <Text style={styles.dim}>
+                        Gross: {quantAnalysis.twoLine.grossWinRatePct.toFixed(1)}% ({quantAnalysis.twoLine.grossTotalR >= 0 ? "+" : ""}{quantAnalysis.twoLine.grossTotalR.toFixed(1)}R)
+                      </Text>
+                      <Text style={[styles.statVal, { color: quantAnalysis.twoLine.netTotalR >= 0 ? C.up : C.down }]}>
+                        Net: {quantAnalysis.twoLine.netTotalR >= 0 ? "+" : ""}{quantAnalysis.twoLine.netTotalR.toFixed(1)}R
                       </Text>
                     </View>
                   </Card>

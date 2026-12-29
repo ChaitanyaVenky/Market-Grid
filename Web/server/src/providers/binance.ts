@@ -1,6 +1,8 @@
 import type { CryptoRow } from "./coingecko.js";
 import type { Quote, Candle } from "./yahoo.js";
 
+const BINANCE_BASE = "https://data-api.binance.vision";
+
 const NAMES: Record<string, string> = {
   BTCUSDT: "Bitcoin", ETHUSDT: "Ethereum", SOLUSDT: "Solana", BNBUSDT: "BNB",
   XRPUSDT: "XRP", ADAUSDT: "Cardano", DOGEUSDT: "Dogecoin", AVAXUSDT: "Avalanche",
@@ -10,11 +12,19 @@ const NAMES: Record<string, string> = {
 /** Plain tickers (BTC, ETH, ...) this app treats as crypto for routing quotes/history. */
 export const CRYPTO_SYMBOLS = new Set(Object.keys(NAMES).map((s) => s.replace("USDT", "")));
 
+/** Normalize BTC, BTC-USD, BTC/USD, BTCUSDT -> BTC if recognized crypto, else null. */
+export function extractCryptoBase(symbol: string): string | null {
+  const s = symbol.trim().toUpperCase();
+  if (CRYPTO_SYMBOLS.has(s)) return s;
+  const cleaned = s.replace(/(-USD|\/USD|USDT|USD)$/i, "");
+  return CRYPTO_SYMBOLS.has(cleaned) ? cleaned : null;
+}
+
 /** Fallback crypto board built from Binance public 24hr tickers (no key required). */
 export async function markets(): Promise<CryptoRow[]> {
   const symbols = Object.keys(NAMES);
   const url =
-    "https://api.binance.com/api/v3/ticker/24hr?symbols=" + encodeURIComponent(JSON.stringify(symbols));
+    `${BINANCE_BASE}/api/v3/ticker/24hr?symbols=` + encodeURIComponent(JSON.stringify(symbols));
   const res = await fetch(url);
   if (!res.ok) throw new Error(`binance ${res.status}`);
   const rows: any[] = await res.json();
@@ -34,8 +44,9 @@ export async function markets(): Promise<CryptoRow[]> {
 }
 
 export async function orderBook(symbol: string, limit = 20): Promise<{ bids: [string, string][]; asks: [string, string][] }> {
-  const pair = encodeURIComponent(symbol.toUpperCase() + "USDT");
-  const res = await fetch(`https://api.binance.com/api/v3/depth?symbol=${pair}&limit=${limit}`);
+  const base = extractCryptoBase(symbol) ?? symbol.toUpperCase();
+  const pair = encodeURIComponent(base + "USDT");
+  const res = await fetch(`${BINANCE_BASE}/api/v3/depth?symbol=${pair}&limit=${limit}`);
   if (!res.ok) throw new Error(`binance ${res.status}`);
   const d = await res.json();
   return { bids: d.bids ?? [], asks: d.asks ?? [] };
@@ -43,8 +54,9 @@ export async function orderBook(symbol: string, limit = 20): Promise<{ bids: [st
 
 /** Single-symbol quote so crypto tickers can flow through the same /api/quotes path as stocks. */
 export async function quote(symbol: string): Promise<Quote> {
-  const pair = symbol.toUpperCase() + "USDT";
-  const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${encodeURIComponent(pair)}`);
+  const base = extractCryptoBase(symbol) ?? symbol.toUpperCase();
+  const pair = base + "USDT";
+  const res = await fetch(`${BINANCE_BASE}/api/v3/ticker/24hr?symbol=${encodeURIComponent(pair)}`);
   if (!res.ok) throw new Error(`binance ticker ${res.status}`);
   const d = await res.json();
   return {
@@ -90,9 +102,10 @@ const RANGE_TO_KLINE: Record<string, { interval: string; limit: number }> = {
 
 export async function history(symbol: string, rangeKey: string): Promise<Candle[]> {
   const { interval, limit } = RANGE_TO_KLINE[rangeKey] ?? RANGE_TO_KLINE["6M"];
-  const pair = symbol.toUpperCase() + "USDT";
+  const base = extractCryptoBase(symbol) ?? symbol.toUpperCase();
+  const pair = base + "USDT";
   const res = await fetch(
-    `https://api.binance.com/api/v3/klines?symbol=${encodeURIComponent(pair)}&interval=${interval}&limit=${limit}`
+    `${BINANCE_BASE}/api/v3/klines?symbol=${encodeURIComponent(pair)}&interval=${interval}&limit=${limit}`
   );
   if (!res.ok) throw new Error(`binance klines ${res.status}`);
   const rows: any[] = await res.json();

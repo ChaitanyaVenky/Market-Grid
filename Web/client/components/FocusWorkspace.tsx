@@ -455,6 +455,7 @@ export default function FocusWorkspace() {
             return (
               <button
                 key={item.id}
+                data-tour={`rail-${item.id}`}
                 onClick={() => setRightDrawer(isOpen ? null : item.id)}
                 title={item.label}
                 className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition-all cursor-pointer ${
@@ -508,7 +509,10 @@ export default function FocusWorkspace() {
       )}
 
       {/* Compact Bottom Status & Drawer Bar (34px) */}
-      <footer className="h-[34px] bg-[var(--panel)] border-t border-[var(--border)] px-3 flex items-center justify-between gap-2 shrink-0 select-none">
+      <footer
+        data-tour="bottom-bar"
+        className="h-[34px] bg-[var(--panel)] border-t border-[var(--border)] px-3 flex items-center justify-between gap-2 shrink-0 select-none"
+      >
         <div className="flex items-center gap-1 overflow-x-auto">
           {BOTTOM_TABS.filter((t) => !t.requiresCrypto || enabledMarkets.crypto).map((t) => {
             const active = bottomDrawer === t.id;

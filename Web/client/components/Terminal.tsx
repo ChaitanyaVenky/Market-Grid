@@ -7,6 +7,7 @@ import Workspace from "./Workspace";
 import FocusWorkspace from "./FocusWorkspace";
 import CommandPalette from "./CommandPalette";
 import OnboardingModal from "./OnboardingModal";
+import GuidedTour from "./GuidedTour";
 import { GuestWarningBar, LoginPromptModal } from "./AuthGate";
 import { useTerminal } from "../store/terminal";
 
@@ -67,6 +68,7 @@ export default function Terminal() {
       <CommandPalette />
       <OnboardingModal />
       <LoginPromptModal />
+      <GuidedTour />
     </div>
   );
 }

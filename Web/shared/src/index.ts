@@ -8,3 +8,4 @@ export * from "./api.js";
 export * from "./timeMachine.js";
 export * from "./tradePlanner.js";
 export * from "./setupScanner.js";
+export * from "./strategyBacktest.js";

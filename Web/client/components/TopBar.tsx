@@ -152,7 +152,7 @@ export default function TopBar() {
       </div>
 
       {/* Center: Spacious Modern Command Search Bar */}
-      <div className="flex-1 min-w-0 max-w-md mx-auto px-1">
+      <div data-tour="search-bar" className="flex-1 min-w-0 max-w-md mx-auto px-1">
         <button
           onClick={() => setCommandOpen(true)}
           className="w-full min-w-0 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer"
@@ -182,6 +182,7 @@ export default function TopBar() {
       <div className="flex items-center gap-2 shrink-0">
         {/* Focus Chart vs Multi-Panel Grid Mode Toggle */}
         <div
+          data-tour="view-toggle"
           className="hidden md:inline-flex items-center p-0.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)]"
           title="Switch between Focus Chart workspace and Multi-Panel Grid workspace"
         >
@@ -223,6 +224,15 @@ export default function TopBar() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
           <span>Trade Lab</span>
+        </button>
+
+        {/* Interactive Guide / Tour Button */}
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent("mg-open-tour"))}
+          title="Launch interactive feature walkthrough"
+          className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] text-[var(--text-secondary)] hover:text-[var(--amber)] text-[12px] font-semibold transition-all cursor-pointer"
+        >
+          <span>? Guide</span>
         </button>
 
         {/* Light / Dark Mode Toggle */}
@@ -407,7 +417,7 @@ export default function TopBar() {
                   Download Market Grid
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v3.2.0
+                  v3.3.0
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
@@ -416,7 +426,7 @@ export default function TopBar() {
 
               <div className="space-y-2">
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-Setup-3.2.0-win-x64.exe"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.3.0/Market-Grid-Setup-3.3.0-win-x64.exe"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -430,7 +440,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Windows Desktop (.exe)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.2.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v3.3.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -438,7 +448,7 @@ export default function TopBar() {
                 </a>
 
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.2.0/Market-Grid-v3.2.0-android.apk"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v3.3.0/Market-Grid-v3.3.0-android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -452,7 +462,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Android App (.apk)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.2.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v3.3.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />

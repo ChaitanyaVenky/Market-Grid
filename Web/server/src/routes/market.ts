@@ -231,14 +231,18 @@ marketRouter.get("/quotes", async (req, res) => {
 marketRouter.get("/history/:symbol", async (req, res) => {
   const symbol = req.params.symbol.toUpperCase();
   const rangeKey = String(req.query.range ?? "6M");
+  const cryptoBase = binance.extractCryptoBase(symbol);
   try {
     const data = await cached(`history:${symbol}:${rangeKey}`, HISTORY_TTL, () =>
       india.isIndianSymbol(symbol)
         ? withFallback([
             ["india-yahoo", () => india.getIndiaHistory(symbol, yahooRange(rangeKey).range, yahooRange(rangeKey).interval)],
           ])
-        : binance.CRYPTO_SYMBOLS.has(symbol)
-        ? binance.history(symbol, rangeKey)
+        : cryptoBase
+        ? withFallback([
+            ["binance", () => binance.history(cryptoBase, rangeKey)],
+            ["yahoo", () => yahoo.history(`${cryptoBase}-USD`, yahooRange(rangeKey).range, yahooRange(rangeKey).interval)],
+          ])
         : isVix(symbol)
         ? vixHistory(rangeKey)
         : withFallback([

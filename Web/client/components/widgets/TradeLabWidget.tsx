@@ -8,6 +8,7 @@ import {
   formatDisplaySymbol,
   isIndianSymbol,
   runTimeMachine,
+  runTwoLineBacktest,
   suggestBracket,
   type TimeMachineResult,
 } from "@openterminal/shared";
@@ -104,6 +105,9 @@ export default function TradeLabWidget() {
   const [capital, setCapital] = useState<string>(isIndia ? "100000" : "10000");
   const [maxRiskPct, setMaxRiskPct] = useState<string>("1");
   const [horizonBars, setHorizonBars] = useState<number>(20);
+  const [labMode, setLabMode] = useState<"timemachine" | "twoline">("timemachine");
+  const [twoLineRR, setTwoLineRR] = useState<number>(3);
+  const [frictionBps, setFrictionBps] = useState<number>(15);
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false);
   const [stagedSuccess, setStagedSuccess] = useState<string | null>(null);
   const [alertsSuccess, setAlertsSuccess] = useState<string | null>(null);
@@ -146,6 +150,16 @@ export default function TradeLabWidget() {
       maxRiskPct: numMaxRisk,
     });
   }, [side, numEntry, numStop, numTarget, numCapital, numMaxRisk]);
+
+  const twoLineResult = useMemo(() => {
+    if (candles.length < 10) return null;
+    return runTwoLineBacktest({
+      bars: candles,
+      rrRatio: twoLineRR,
+      frictionBps,
+      maxDailyStops: 2,
+    });
+  }, [candles, twoLineRR, frictionBps]);
 
   const sim = useMemo(() => {
     if (candles.length < 5 || numEntry <= 0 || numStop <= 0 || numTarget <= 0) return null;
@@ -340,8 +354,92 @@ export default function TradeLabWidget() {
         </label>
       </div>
 
+      {/* Mode Switcher: 10k Time Machine vs Two-Line PDH/PDL Strategy Backtester */}
+      <div className="grid grid-cols-2 gap-1 p-0.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
+        <button
+          onClick={() => setLabMode("timemachine")}
+          className={`py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
+            labMode === "timemachine" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)]"
+          }`}
+        >
+          10k Time Machine
+        </button>
+        <button
+          onClick={() => setLabMode("twoline")}
+          className={`py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
+            labMode === "twoline" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)]"
+          }`}
+        >
+          2-Line PDH/PDL Backtest
+        </button>
+      </div>
+
+      {/* Two-Line PDH/PDL Reversal Backtester (with Spread/Slippage Friction Audit) */}
+      {labMode === "twoline" && twoLineResult && (
+        <div className="space-y-2.5 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
+          <div className="flex items-center justify-between">
+            <span className="font-display font-semibold text-[12px] text-[var(--text)]">
+              Two-Line PDH/PDL Reversal Audit
+            </span>
+            <span className="font-mono text-[10.5px] text-[var(--amber)]">
+              {twoLineResult.totalTrades} trades
+            </span>
+          </div>
+          <p className="text-[11px] text-[var(--text-dim)] leading-relaxed">
+            Tests breaking Previous Day High ({fmt(twoLineResult.pdh, 2, ccy)}) / Low ({fmt(twoLineResult.pdl, 2, ccy)}) + reversal candle with real spread &amp; slippage friction.
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-1">
+              <span className="text-[10px] font-semibold uppercase text-[var(--text-dim)]">Target R:R</span>
+              <select
+                className="w-full font-mono text-[11.5px]"
+                value={twoLineRR}
+                onChange={(e) => setTwoLineRR(Number(e.target.value))}
+              >
+                <option value={2}>1 : 2</option>
+                <option value={3}>1 : 3</option>
+                <option value={5}>1 : 5</option>
+                <option value={10}>1 : 10</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[10px] font-semibold uppercase text-[var(--text-dim)]">Friction (bps)</span>
+              <input
+                type="number"
+                className="w-full font-mono text-right text-[11.5px]"
+                value={frictionBps}
+                onChange={(e) => setFrictionBps(Math.max(0, Number(e.target.value) || 0))}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 p-2 rounded-lg bg-[var(--panel)] border border-[var(--border)] text-center">
+            <div>
+              <div className="text-[10px] text-[var(--text-dim)]">Zero-Cost Gross</div>
+              <div className={`font-mono font-bold text-[13px] ${twoLineResult.grossTotalR >= 0 ? "up" : "down"}`}>
+                {twoLineResult.grossWinRatePct.toFixed(1)}% · {twoLineResult.grossTotalR >= 0 ? "+" : ""}
+                {twoLineResult.grossTotalR.toFixed(1)}R
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] text-[var(--text-dim)]">After Friction Net</div>
+              <div className={`font-mono font-bold text-[13px] ${twoLineResult.netTotalR >= 0 ? "up" : "down"}`}>
+                {twoLineResult.netWinRatePct.toFixed(1)}% · {twoLineResult.netTotalR >= 0 ? "+" : ""}
+                {twoLineResult.netTotalR.toFixed(1)}R
+              </div>
+            </div>
+          </div>
+
+          <div className="text-[11px] text-[var(--text-secondary)] flex justify-between">
+            <span>Avg Stop Width: <strong className="font-mono text-[var(--text)]">{twoLineResult.avgStopPct.toFixed(2)}%</strong></span>
+            <span>Friction / Stop: <strong className="font-mono text-[var(--amber)]">{twoLineResult.frictionShareOfStopPct.toFixed(1)}%</strong></span>
+          </div>
+        </div>
+      )}
+
       {/* Time Machine 10,000-Replay Visual & Odds */}
-      {sim && (
+      {labMode === "timemachine" && sim && (
         <div className="space-y-2.5 p-3 rounded-xl bg-[var(--panel-2)] border border-[var(--border)]">
           <div className="flex items-center justify-between">
             <span className="font-display font-semibold text-[12px] text-[var(--text)]">
