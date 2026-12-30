@@ -66,6 +66,14 @@ export default function IndicatorSettingsModal({
     });
   }, [config.instanceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   const isMa = ["EMA", "SMA", "HMA"].includes(draft.baseType);
   const isBoll = draft.baseType === "BOLL";
   const isRsi = draft.baseType === "RSI";
@@ -462,7 +470,7 @@ export default function IndicatorSettingsModal({
                   className="w-40"
                 >
                   <option value="auto">Automatic</option>
-                  {[0, 1, 2, 3, 4, 5, 6].map((d) => (
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => (
                     <option key={d} value={d}>
                       {d} decimals
                     </option>

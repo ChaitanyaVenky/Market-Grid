@@ -102,18 +102,28 @@ const RANGE_TO_KLINE: Record<string, { interval: string; limit: number }> = {
   ALL: { interval: "1M", limit: 200 },
 };
 
-const EXPLICIT_INTERVAL_MAP: Record<string, { interval: string; limit: number }> = {
+const EXPLICIT_INTERVAL_MAP: Record<string, { interval: string; limit: number; aggSec?: number }> = {
   "1s": { interval: "1s", limit: 600 },
+  "5s": { interval: "1s", limit: 1000, aggSec: 5 },
+  "15s": { interval: "1s", limit: 1000, aggSec: 15 },
+  "30s": { interval: "1s", limit: 1000, aggSec: 30 },
   "1m": { interval: "1m", limit: 750 },
+  "2m": { interval: "1m", limit: 1000, aggSec: 120 },
   "3m": { interval: "3m", limit: 750 },
   "5m": { interval: "5m", limit: 750 },
+  "10m": { interval: "5m", limit: 1000, aggSec: 600 },
   "15m": { interval: "15m", limit: 750 },
   "30m": { interval: "30m", limit: 750 },
+  "45m": { interval: "15m", limit: 1000, aggSec: 2700 },
   "1h": { interval: "1h", limit: 750 },
   "2h": { interval: "2h", limit: 750 },
   "4h": { interval: "4h", limit: 750 },
+  "6h": { interval: "6h", limit: 750 },
+  "12h": { interval: "12h", limit: 750 },
   "1d": { interval: "1d", limit: 750 },
   "1D": { interval: "1d", limit: 750 },
+  "3d": { interval: "3d", limit: 500 },
+  "3D": { interval: "3d", limit: 500 },
   "1w": { interval: "1w", limit: 400 },
   "1W": { interval: "1w", limit: 400 },
   "1wk": { interval: "1w", limit: 400 },
@@ -121,12 +131,34 @@ const EXPLICIT_INTERVAL_MAP: Record<string, { interval: string; limit: number }>
   "1mo": { interval: "1M", limit: 240 },
 };
 
+function aggregateBinanceCandles(candles: Candle[], bucketSec: number): Candle[] {
+  if (bucketSec <= 0 || candles.length === 0) return candles;
+  const out: Candle[] = [];
+  let cur: Candle | null = null;
+  let curBucket = -1;
+  for (const c of candles) {
+    const b = Math.floor(c.time / bucketSec) * bucketSec;
+    if (!cur || b !== curBucket) {
+      if (cur) out.push(cur);
+      curBucket = b;
+      cur = { ...c, time: b };
+    } else {
+      if (c.high > cur.high) cur.high = c.high;
+      if (c.low < cur.low) cur.low = c.low;
+      cur.close = c.close;
+      cur.volume += c.volume;
+    }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
 export async function history(symbol: string, rangeKey: string, explicitInterval?: string): Promise<Candle[]> {
-  const spec =
+  const spec: { interval: string; limit: number; aggSec?: number } =
     (explicitInterval && EXPLICIT_INTERVAL_MAP[explicitInterval]) ||
     RANGE_TO_KLINE[rangeKey] ||
     RANGE_TO_KLINE["6M"];
-  const { interval, limit } = spec;
+  const { interval, limit, aggSec } = spec;
   const base = extractCryptoBase(symbol) ?? symbol.toUpperCase();
   const pair = base + "USDT";
   const res = await fetch(
@@ -134,7 +166,7 @@ export async function history(symbol: string, rangeKey: string, explicitInterval
   );
   if (!res.ok) throw new Error(`binance klines ${res.status}`);
   const rows: any[] = await res.json();
-  return rows.map((r) => ({
+  const raw = rows.map((r) => ({
     time: Math.round(r[0] / 1000),
     open: +r[1],
     high: +r[2],
@@ -142,4 +174,5 @@ export async function history(symbol: string, rangeKey: string, explicitInterval
     close: +r[4],
     volume: +r[5],
   }));
+  return aggSec ? aggregateBinanceCandles(raw, aggSec) : raw;
 }

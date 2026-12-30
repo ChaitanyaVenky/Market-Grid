@@ -426,3 +426,111 @@ export async function search(query: string, preferredCountry = "IN"): Promise<Se
 
   return mapped.slice(0, 15);
 }
+
+const US_QUOTE_COLS = [
+  "description",
+  "close",
+  "change_abs",
+  "change",
+  "open",
+  "high",
+  "low",
+  "volume",
+  "average_volume_90d_calc",
+  "market_cap_basic",
+  "price_earnings_ttm",
+  "earnings_per_share_basic_ttm",
+  "dividends_yield_current",
+  "price_52_week_high",
+  "price_52_week_low",
+  "beta_1_year",
+  "total_shares_outstanding",
+  "exchange",
+];
+
+/**
+ * Fast zero-key batched quote fetch for US equities & ETFs via TradingView America Scanner.
+ * Avoids Yahoo 429 rate-limits on cloud/Vercel datacenter IPs and returns full OHLC + fundamentals in 1 POST.
+ */
+export async function usBatchQuotes(symbols: string[]) {
+  const clean = symbols
+    .map((s) => s.trim().toUpperCase())
+    .filter((s) => /^[A-Z0-9.-]{1,12}$/.test(s) && !s.endsWith(".NS") && !s.endsWith(".BO"));
+  if (clean.length === 0) return [];
+
+  const tickers: string[] = [];
+  for (const sym of clean) {
+    const tvSym = sym.replace("-", ".");
+    tickers.push(`NASDAQ:${tvSym}`, `NYSE:${tvSym}`, `AMEX:${tvSym}`);
+  }
+
+  const res = await fetch("https://scanner.tradingview.com/america/scan", {
+    method: "POST",
+    headers: HEADERS,
+    body: JSON.stringify({
+      symbols: { tickers },
+      columns: US_QUOTE_COLS,
+    }),
+  });
+  if (!res.ok) throw new Error(`tradingview usBatchQuotes ${res.status}`);
+  const json = await res.json();
+  const rows: Array<{ s: string; d: any[] }> = json?.data ?? [];
+
+  const bySym = new Map<string, any>();
+  for (const row of rows) {
+    const rawSym = (row.s.split(":")[1] ?? "").toUpperCase();
+    const match = clean.find((c) => c === rawSym || c.replace("-", ".") === rawSym);
+    if (!match || bySym.has(match)) continue;
+    const [
+      desc,
+      close,
+      changeAbs,
+      changePct,
+      open,
+      high,
+      low,
+      vol,
+      avgVol,
+      mcap,
+      pe,
+      eps,
+      divYield,
+      hi52,
+      lo52,
+      beta,
+      shares,
+      exch,
+    ] = row.d;
+    if (typeof close !== "number" || !isFinite(close)) continue;
+    const prevClose = typeof changeAbs === "number" && isFinite(changeAbs) ? close - changeAbs : null;
+    bySym.set(match, {
+      symbol: match,
+      name: typeof desc === "string" ? desc : match,
+      price: close,
+      change: typeof changeAbs === "number" ? changeAbs : null,
+      changePercent: typeof changePct === "number" ? changePct : null,
+      open: typeof open === "number" ? open : null,
+      high: typeof high === "number" ? high : null,
+      low: typeof low === "number" ? low : null,
+      previousClose: prevClose,
+      bid: null,
+      ask: null,
+      volume: typeof vol === "number" ? vol : null,
+      avgVolume: typeof avgVol === "number" ? avgVol : null,
+      marketCap: typeof mcap === "number" ? mcap : null,
+      pe: typeof pe === "number" ? pe : null,
+      eps: typeof eps === "number" ? eps : null,
+      dividendYield: typeof divYield === "number" ? divYield / 100 : null,
+      week52High: typeof hi52 === "number" ? hi52 : null,
+      week52Low: typeof lo52 === "number" ? lo52 : null,
+      beta: typeof beta === "number" ? beta : null,
+      sharesOutstanding: typeof shares === "number" ? shares : null,
+      currency: "USD",
+      exchange: typeof exch === "string" ? exch : row.s.split(":")[0] ?? "NASDAQ",
+      marketState: null,
+      time: Math.floor(Date.now() / 1000),
+      source: "tradingview",
+    });
+  }
+  return [...bySym.values()];
+}

@@ -99,18 +99,29 @@ export default function TopBar() {
     refetchInterval: 120_000,
   });
 
+  const closeAllMenus = () => {
+    setMarketsMenuOpen(false);
+    setIntegrityOpen(false);
+    setAccountOpen(false);
+    setAppsOpen(false);
+    setThemeMenuOpen(false);
+  };
+
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMarketsMenuOpen(false);
-        setIntegrityOpen(false);
-        setAccountOpen(false);
-        setAppsOpen(false);
-        setThemeMenuOpen(false);
+        closeAllMenus();
       }
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closeAllMenus();
+    };
     document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   const nse = getNSEMarketState();
@@ -136,7 +147,7 @@ export default function TopBar() {
   return (
     <header
       ref={menuRef}
-      className="relative flex items-center gap-2 px-3.5 h-[56px] w-full max-w-full bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
+      className="relative flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 h-[56px] w-full max-w-full bg-[var(--panel)] border-b border-[var(--border)] shrink-0 z-30"
     >
       {/* Left: Clean Brand & Calm Live Status Pill */}
       <div className="flex items-center gap-2.5 shrink-0">
@@ -146,7 +157,7 @@ export default function TopBar() {
             alt="Market Grid"
             className="w-7 h-7 rounded-lg shrink-0 border border-[var(--border)]"
           />
-          <span className="font-display text-[15px] font-bold tracking-tight text-[var(--text)] whitespace-nowrap">
+          <span className="hidden sm:inline font-display text-[15px] font-bold tracking-tight text-[var(--text)] whitespace-nowrap">
             Market Grid
           </span>
         </div>
@@ -167,10 +178,13 @@ export default function TopBar() {
       </div>
 
       {/* Center: Spacious Modern Command Search Bar */}
-      <div data-tour="search-bar" className="flex-1 min-w-[140px] max-w-xs mx-auto px-1">
+      <div data-tour="search-bar" className="flex-1 min-w-[92px] sm:min-w-[140px] max-w-xs mx-auto px-0.5 sm:px-1">
         <button
-          onClick={() => setCommandOpen(true)}
-          className="w-full min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer overflow-hidden"
+          onClick={() => {
+            closeAllMenus();
+            setCommandOpen(true);
+          }}
+          className="w-full min-w-0 flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--border-bright)] transition-all text-left group cursor-pointer overflow-hidden"
         >
           <svg
             className="w-3.5 h-3.5 text-[var(--text-dim)] group-hover:text-[var(--amber)] transition-colors shrink-0"
@@ -184,7 +198,7 @@ export default function TopBar() {
           <span className="px-1.5 py-0.5 rounded-md bg-[var(--amber-soft)] text-[var(--amber)] font-mono font-semibold text-[11px] shrink-0">
             {formatDisplaySymbol(activeSymbol)}
           </span>
-          <span className="text-[12px] text-[var(--text-dim)] truncate flex-1 min-w-0">
+          <span className="hidden sm:inline text-[12px] text-[var(--text-dim)] truncate flex-1 min-w-0">
             Search NSE, US, BTC…
           </span>
           <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md bg-[var(--panel)] border border-[var(--border)] text-[10.5px] font-mono text-[var(--text-dim)] shrink-0">
@@ -243,7 +257,11 @@ export default function TopBar() {
 
         {/* Interactive Guide / Tour Button */}
         <button
-          onClick={() => window.dispatchEvent(new CustomEvent("mg-open-tour"))}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            closeAllMenus();
+            window.dispatchEvent(new CustomEvent("mg-open-tour"));
+          }}
           title="Launch interactive feature walkthrough"
           className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] text-[var(--text-secondary)] hover:text-[var(--amber)] text-[12px] font-semibold transition-all cursor-pointer"
         >
@@ -253,6 +271,7 @@ export default function TopBar() {
         {/* Alerts & Intercepts Quick Launcher */}
         <button
           onClick={() => {
+            closeAllMenus();
             if (viewMode === "focus") {
               setRightDrawer(rightDrawer === "alerts" ? null : "alerts");
             } else {
@@ -336,13 +355,13 @@ export default function TopBar() {
         </div>
 
         {/* Markets Selector */}
-        <div className="relative">
+        <div className="relative hidden sm:block">
           <button
             className={`term-btn ${marketsMenuOpen ? "active" : ""}`}
             onClick={() => {
-              setMarketsMenuOpen((v) => !v);
-              setIntegrityOpen(false);
-              setAccountOpen(false);
+              const next = !marketsMenuOpen;
+              closeAllMenus();
+              setMarketsMenuOpen(next);
             }}
           >
             <span className="font-mono font-semibold text-[var(--text)]">{compactMarketLabel}</span>
@@ -399,9 +418,9 @@ export default function TopBar() {
                 : "border-[var(--border)] bg-[var(--panel-2)] text-[var(--text-secondary)] hover:border-[var(--border-bright)]"
             }`}
             onClick={() => {
-              setIntegrityOpen((v) => !v);
-              setMarketsMenuOpen(false);
-              setAccountOpen(false);
+              const next = !integrityOpen;
+              closeAllMenus();
+              setIntegrityOpen(next);
             }}
             title="Inspect live cross-source Indian data authenticity checks"
           >
@@ -471,16 +490,15 @@ export default function TopBar() {
         {/* Get Desktop & Mobile Apps Popover */}
         <div className="relative shrink-0">
           <button
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[12.5px] font-semibold transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg border text-[12.5px] font-semibold transition-all cursor-pointer ${
               appsOpen
                 ? "border-[var(--amber)] bg-[var(--amber-soft)] text-[var(--amber)]"
                 : "border-[var(--border)] bg-[var(--panel-2)] text-[var(--text)] hover:border-[var(--amber)]/60 hover:bg-[var(--panel-hover)]"
             }`}
             onClick={() => {
-              setAppsOpen((v) => !v);
-              setMarketsMenuOpen(false);
-              setIntegrityOpen(false);
-              setAccountOpen(false);
+              const next = !appsOpen;
+              closeAllMenus();
+              setAppsOpen(next);
             }}
             title="Download Market Grid for Windows (.exe) & Android (.apk)"
           >
@@ -494,22 +512,22 @@ export default function TopBar() {
           </button>
 
           {appsOpen && (
-            <div className="absolute right-0 top-11 w-80 rounded-2xl glass-surface z-50 p-4">
+            <div className="absolute right-0 top-11 w-[calc(100vw-24px)] max-w-80 rounded-2xl glass-surface z-50 p-4">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-display text-[13.5px] font-bold text-[var(--text)]">
                   Download Market Grid
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-[var(--amber-soft)] text-[var(--amber)] font-mono text-[10px] font-semibold">
-                  v4.0.0
+                  v4.1.0
                 </span>
               </div>
               <p className="text-[12px] text-[var(--text-secondary)] mb-3 leading-relaxed">
-                Install the standalone desktop or mobile app with all 11 built-in trading tools, Focus Chart &amp; Cloud Sync.
+                Install the standalone desktop or mobile app with Volume Profile, Bar Replay, Smart Intercept Alerts &amp; Cloud Sync.
               </p>
 
               <div className="space-y-2">
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-Setup-4.0.0-win-x64.exe"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.1.0/Market-Grid-Setup-4.1.0-win-x64.exe"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -523,7 +541,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Windows Desktop (.exe)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v4.0.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Windows 10/11 x64 · v4.1.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -531,7 +549,7 @@ export default function TopBar() {
                 </a>
 
                 <a
-                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.0.0/Market-Grid-v4.0.0-android.apk"
+                  href="https://github.com/ChaitanyaVenky/Market-Grid/releases/download/v4.1.0/Market-Grid-v4.1.0-android.apk"
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center gap-3 p-2.5 rounded-xl bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all group"
@@ -545,7 +563,7 @@ export default function TopBar() {
                     <div className="text-[12.5px] font-semibold text-[var(--text)] group-hover:text-[var(--amber)]">
                       Android App (.apk)
                     </div>
-                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v4.0.0</div>
+                    <div className="text-[11px] text-[var(--text-dim)]">Native Android APK · v4.1.0</div>
                   </div>
                   <svg className="w-4 h-4 text-[var(--text-dim)] group-hover:text-[var(--amber)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -566,7 +584,7 @@ export default function TopBar() {
         </div>
 
         {/* Customize Desk Button */}
-        <button className="term-btn shrink-0" onClick={() => setOnboardingOpen(true)} title="Customize Markets & Watchlist">
+        <button className="term-btn shrink-0 hidden md:inline-flex" onClick={() => { closeAllMenus(); setOnboardingOpen(true); }} title="Customize Markets & Watchlist">
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
           </svg>
@@ -580,9 +598,9 @@ export default function TopBar() {
               <>
                 <button
                   onClick={() => {
-                    setAccountOpen((v) => !v);
-                    setMarketsMenuOpen(false);
-                    setIntegrityOpen(false);
+                    const next = !accountOpen;
+                    closeAllMenus();
+                    setAccountOpen(next);
                   }}
                   className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[var(--panel-2)] border border-[var(--border)] hover:border-[var(--amber)] transition-all cursor-pointer"
                   title={user.email ?? "Signed in with Google"}

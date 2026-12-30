@@ -78,6 +78,8 @@ export default function SymbolScreen() {
   const [emaLen, setEmaLen] = useState<number>(20);
   const [showEmaSettings, setShowEmaSettings] = useState(false);
   const [vwapOn, setVwapOn] = useState(false);
+  const [vpOn, setVpOn] = useState(true);
+  const [replayIdx, setReplayIdx] = useState<number | null>(null);
   const [tab, setTab] = useState<"overview" | "tradelab" | "pilot" | "news" | "options">("overview");
   const [direction, setDirection] = useState<"LONG" | "SHORT">("LONG");
   const [alertCond, setAlertCond] = useState<"ABOVE" | "BELOW" | "EMA_CROSS">("EMA_CROSS");
@@ -287,8 +289,23 @@ export default function SymbolScreen() {
             active={showEmaSettings}
             onPress={() => setShowEmaSettings((v) => !v)}
           />
-          <TermButton label="SMA 20" active={sma20} onPress={() => setSma20((v) => !v)} />
+          <TermButton label="VP" active={vpOn} onPress={() => setVpOn((v) => !v)} />
           <TermButton label="VWAP" active={vwapOn} onPress={() => setVwapOn((v) => !v)} />
+          <TermButton
+            label={replayIdx !== null ? "✕ Replay" : "⏪ Replay"}
+            active={replayIdx !== null}
+            onPress={() => {
+              if (replayIdx !== null) setReplayIdx(null);
+              else if (histQ.data && histQ.data.length > 16) setReplayIdx(Math.max(12, histQ.data.length - 30));
+            }}
+          />
+          {replayIdx !== null && histQ.data && (
+            <TermButton
+              label={`+1 (${replayIdx + 1}/${histQ.data.length})`}
+              active
+              onPress={() => setReplayIdx((p) => (p !== null && histQ.data ? Math.min(histQ.data.length - 1, p + 1) : p))}
+            />
+          )}
         </View>
 
         {showEmaSettings && (
@@ -312,11 +329,12 @@ export default function SymbolScreen() {
 
         {histQ.data && histQ.data.length > 0 ? (
           <CandleChart
-            candles={histQ.data}
+            candles={replayIdx !== null ? histQ.data.slice(0, replayIdx + 1) : histQ.data}
             showSma20={sma20}
             showEma={emaOn}
             emaLength={emaLen}
             showVwap={vwapOn}
+            showVolumeProfile={vpOn}
             isIntraday={activeTf.intraday}
             currencySymbol={currencyPrefix(ccy) || "₹"}
           />

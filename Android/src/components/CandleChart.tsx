@@ -11,6 +11,7 @@ type Props = {
   showEma?: boolean;
   emaLength?: number;
   showVwap?: boolean;
+  showVolumeProfile?: boolean;
   isIntraday?: boolean;
   height?: number;
   currencySymbol?: string;
@@ -27,6 +28,7 @@ export function CandleChart({
   showEma = true,
   emaLength = 20,
   showVwap = false,
+  showVolumeProfile = true,
   isIntraday = true,
   height = 290,
   currencySymbol = "₹",
@@ -43,6 +45,7 @@ export function CandleChart({
       ema: emaData,
       emaLen: emaLength,
       vwap: vwapData,
+      vp: showVolumeProfile,
       intraday: isIntraday,
       ccy: currencySymbol,
       colors: {
@@ -244,6 +247,52 @@ export function CandleChart({
     drawOverlay(emaMap, DATA.colors.blue);
     drawOverlay(vwapMap, DATA.colors.purple);
 
+    // Visible-Range Volume Profile (VRVP) + POC line
+    if (DATA.vp && candles.length >= 4 && maxP > minP) {
+      const bins = 16;
+      const step = (maxP - minP) / bins;
+      const buyB = new Array(bins).fill(0);
+      const sellB = new Array(bins).fill(0);
+      for (const c of candles) {
+        const typ = (c.high + c.low + c.close) / 3;
+        const idx = Math.max(0, Math.min(bins - 1, Math.floor((typ - minP) / step)));
+        const v = Math.max(0, c.volume || 0);
+        const bs = c.close >= c.open ? 0.65 : 0.35;
+        buyB[idx] += v * bs;
+        sellB[idx] += v * (1 - bs);
+      }
+      let maxB = 1, pocIdx = 0;
+      for (let i = 0; i < bins; i++) {
+        const tot = buyB[i] + sellB[i];
+        if (tot > maxB) { maxB = tot; pocIdx = i; }
+      }
+      const maxBarW = Math.min(72, plotW * 0.24);
+      const rightEdge = W - padR;
+      for (let i = 0; i < bins; i++) {
+        const tot = buyB[i] + sellB[i];
+        if (tot <= 0) continue;
+        const pLo = minP + i * step;
+        const pHi = pLo + step;
+        const yTop = Math.min(yOf(pHi), yOf(pLo));
+        const bh = Math.max(2, Math.abs(yOf(pLo) - yOf(pHi)) - 1);
+        const tw = (tot / maxB) * maxBarW;
+        const bw = (buyB[i] / tot) * tw;
+        const sw = Math.max(0, tw - bw);
+        ctx.fillStyle = i === pocIdx ? 'rgba(245,158,11,0.45)' : 'rgba(239,68,68,0.26)';
+        ctx.fillRect(rightEdge - tw, yTop, sw, bh);
+        ctx.fillStyle = i === pocIdx ? 'rgba(245,158,11,0.72)' : 'rgba(16,185,129,0.34)';
+        ctx.fillRect(rightEdge - bw, yTop, bw, bh);
+        if (i === pocIdx) {
+          const yMid = yOf((pLo + pHi) / 2);
+          ctx.save();
+          ctx.setLineDash([4, 3]);
+          ctx.strokeStyle = '#F59E0B';
+          ctx.beginPath(); ctx.moveTo(padL, yMid); ctx.lineTo(rightEdge, yMid); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
     const last = candles[candles.length - 1];
     if (last) {
       const yLast = yOf(last.close);
@@ -338,7 +387,7 @@ export function CandleChart({
 </script>
 </body>
 </html>`;
-  }, [candles, showSma20, showEma, emaLength, showVwap, isIntraday, currencySymbol]);
+  }, [candles, showSma20, showEma, emaLength, showVwap, showVolumeProfile, isIntraday, currencySymbol]);
 
   return (
     <View style={[styles.wrap, { height }]}>

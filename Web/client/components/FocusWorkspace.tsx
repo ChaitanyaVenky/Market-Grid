@@ -215,7 +215,7 @@ export default function FocusWorkspace() {
 
   const [newsTab, setNewsTab] = useState<"news" | "macro">("news");
   const [isMobile, setIsMobile] = useState(false);
-  const [mobileTab, setMobileTab] = useState<"chart" | "tradelab" | "watchlist" | "radar" | "portfolio">("chart");
+  const [mobileTab, setMobileTab] = useState<"chart" | "tradelab" | "watchlist" | "radar" | "alerts" | "portfolio">("chart");
 
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
@@ -223,6 +223,14 @@ export default function FocusWorkspace() {
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
+
+  useEffect(() => {
+    if (!isMobile) return;
+    if (rightDrawer === "alerts") setMobileTab("alerts");
+    else if (rightDrawer === "tradelab") setMobileTab("tradelab");
+    else if (rightDrawer === "watchlist") setMobileTab("watchlist");
+    else if (rightDrawer === "radar") setMobileTab("radar");
+  }, [isMobile, rightDrawer]);
 
   const { data: quote } = useQuery({
     queryKey: ["quote", activeSymbol],
@@ -281,6 +289,12 @@ export default function FocusWorkspace() {
               <SetupRadarWidget />
             </div>
           )}
+          {mobileTab === "alerts" && (
+            <div className="terminal-panel min-h-full">
+              <div className="panel-title"><span>Price &amp; EMA Intercept Alerts</span></div>
+              <AlertsWidget />
+            </div>
+          )}
           {mobileTab === "portfolio" && (
             <div className="terminal-panel min-h-full">
               <div className="panel-title"><span>Paper Trading & Portfolio</span></div>
@@ -288,20 +302,25 @@ export default function FocusWorkspace() {
             </div>
           )}
         </div>
-        <nav className="flex border-t border-[var(--border)] bg-[var(--panel)] px-2 py-1.5 gap-1 shrink-0">
+        <nav className="flex border-t border-[var(--border)] bg-[var(--panel)] px-1.5 py-1.5 gap-1 shrink-0">
           {(
             [
               ["chart", "Chart"],
-              ["tradelab", "Trade Lab"],
+              ["tradelab", "Lab"],
               ["watchlist", "Watch"],
               ["radar", "Radar"],
+              ["alerts", "Alerts"],
               ["portfolio", "Portfolio"],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setMobileTab(id)}
-              className={`flex-1 py-2 rounded-lg text-[11px] font-semibold cursor-pointer ${
+              onClick={() => {
+                setMobileTab(id);
+                if (id === "alerts") setRightDrawer("alerts");
+                else if (rightDrawer === "alerts") setRightDrawer("tradelab");
+              }}
+              className={`flex-1 py-2 rounded-lg text-[10.5px] font-semibold cursor-pointer ${
                 mobileTab === id ? "bg-[var(--amber-soft)] text-[var(--amber)]" : "text-[var(--text-dim)]"
               }`}
             >

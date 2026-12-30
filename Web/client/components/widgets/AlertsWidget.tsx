@@ -427,8 +427,8 @@ export default function AlertsWidget() {
 
         <div className="flex gap-2">
           <input
-            className="flex-1"
-            placeholder="Custom alert message (optional)"
+            className="flex-1 min-w-0"
+            placeholder="Alert note (optional)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />

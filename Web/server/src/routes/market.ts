@@ -140,7 +140,17 @@ async function getQuotes(symbols: string[]): Promise<yahoo.Quote[]> {
     remaining = remaining.filter((s) => !fetched.has(s));
   }
 
-  // 4. US / Global Equities (Yahoo v8 Direct Chart -> Nasdaq -> Yahoo v7 -> Stooq)
+  // 4. US / Global Equities (TradingView Scanner -> Yahoo v8 Direct Chart -> Nasdaq -> Yahoo v7 -> Stooq)
+  if (remaining.length > 0) {
+    try {
+      const tvRows = await tradingview.usBatchQuotes(remaining);
+      for (const q of tvRows) fetched.set(q.symbol.toUpperCase(), q);
+      remaining = remaining.filter((s) => !fetched.has(s));
+    } catch {
+      // fall through to Yahoo v8 direct chart
+    }
+  }
+
   if (remaining.length > 0) {
     const batch = remaining.slice(0, FALLBACK_PER_SYMBOL_CAP);
     const results = await Promise.allSettled(batch.map((s) => yahoo.quoteFromChart(s)));
@@ -267,8 +277,12 @@ function resolveYahooSpec(rangeKey: string, explicitInterval?: string): { range:
       "1h": { range: "3mo", interval: "60m", aggSec: 0 },
       "2h": { range: "6mo", interval: "60m", aggSec: 7200 },
       "4h": { range: "1y", interval: "60m", aggSec: 14400 },
+      "6h": { range: "1y", interval: "60m", aggSec: 21600 },
+      "12h": { range: "1y", interval: "60m", aggSec: 43200 },
       "1d": { range: "2y", interval: "1d", aggSec: 0 },
       "1D": { range: "2y", interval: "1d", aggSec: 0 },
+      "3d": { range: "2y", interval: "1d", aggSec: 259200 },
+      "3D": { range: "2y", interval: "1d", aggSec: 259200 },
       "1w": { range: "5y", interval: "1wk", aggSec: 0 },
       "1W": { range: "5y", interval: "1wk", aggSec: 0 },
       "1wk": { range: "5y", interval: "1wk", aggSec: 0 },

@@ -42,18 +42,32 @@ import {
 import { toHeikinAshi, analyzeKeyLevels, formatDisplaySymbol, getNSEMarketState, isIndianSymbol } from "@openterminal/shared";
 import { useTerminal, useWidgetSymbol, type WidgetInstance } from "../../store/terminal";
 import IndicatorSettingsModal from "./IndicatorSettingsModal";
+import ChartProOverlay, { computeVolumeProfile, type ProDrawing } from "./ChartProOverlay";
 
 const PINNED_INTERVALS = ["1m", "5m", "15m", "30m", "1h", "4h", "1D", "1W"] as const;
-const ALL_INTERVAL_GROUPS: Array<{ label: string; items: Array<{ id: string; name: string }> }> = [
-  { label: "Seconds (Crypto Live)", items: [{ id: "1s", name: "1 second" }] },
+const SUB_MINUTE_IDS = new Set(["1s", "5s", "15s", "30s"]);
+const ALL_INTERVAL_GROUPS: Array<{ label: string; cryptoOnly?: boolean; items: Array<{ id: string; name: string }> }> = [
+  {
+    label: "Seconds (Crypto Live)",
+    cryptoOnly: true,
+    items: [
+      { id: "1s", name: "1 second" },
+      { id: "5s", name: "5 seconds" },
+      { id: "15s", name: "15 seconds" },
+      { id: "30s", name: "30 seconds" },
+    ],
+  },
   {
     label: "Minutes",
     items: [
       { id: "1m", name: "1 minute" },
+      { id: "2m", name: "2 minutes" },
       { id: "3m", name: "3 minutes" },
       { id: "5m", name: "5 minutes" },
+      { id: "10m", name: "10 minutes" },
       { id: "15m", name: "15 minutes" },
       { id: "30m", name: "30 minutes" },
+      { id: "45m", name: "45 minutes" },
     ],
   },
   {
@@ -62,12 +76,15 @@ const ALL_INTERVAL_GROUPS: Array<{ label: string; items: Array<{ id: string; nam
       { id: "1h", name: "1 hour" },
       { id: "2h", name: "2 hours" },
       { id: "4h", name: "4 hours" },
+      { id: "6h", name: "6 hours" },
+      { id: "12h", name: "12 hours" },
     ],
   },
   {
     label: "Days & Weeks",
     items: [
       { id: "1D", name: "1 day" },
+      { id: "3D", name: "3 days" },
       { id: "1W", name: "1 week" },
       { id: "1M", name: "1 month" },
     ],
@@ -195,15 +212,24 @@ const CRYPTO_WS_MAP: Record<string, string> = {
 
 const INTERVAL_SECONDS: Record<string, number> = {
   "1s": 1,
+  "5s": 5,
+  "15s": 15,
+  "30s": 30,
   "1m": 60,
+  "2m": 120,
   "3m": 180,
   "5m": 300,
+  "10m": 600,
   "15m": 900,
   "30m": 1800,
+  "45m": 2700,
   "1h": 3600,
   "2h": 7200,
   "4h": 14400,
+  "6h": 21600,
+  "12h": 43200,
   "1D": 86400,
+  "3D": 259200,
   "1W": 604800,
   "1M": 2592000,
 };
@@ -246,17 +272,31 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
   const [priceMarginFactor, setPriceMarginFactor] = useState(0.08);
   const [isScrolledBack, setIsScrolledBack] = useState(false);
 
-  // Left Drawing Mini-Rail state
-  const [drawTool, setDrawTool] = useState<"cursor" | "hline" | "measure">("cursor");
+  // Left Drawing Mini-Rail & Pro Overlay state
+  const [drawTool, setDrawTool] = useState<"cursor" | "hline" | "trendline" | "fib" | "rr" | "measure">("cursor");
+  const [magnetSnap, setMagnetSnap] = useState<boolean>(true);
   const [drawnHLines, setDrawnHLines] = useState<DrawnHLine[]>([]);
+  const [proDrawings, setProDrawings] = useState<ProDrawing[]>([]);
+  const [draftAnchor, setDraftAnchor] = useState<{ time: number; price: number } | null>(null);
+  const [hoverPoint, setHoverPoint] = useState<{ time: number; price: number } | null>(null);
   const [measureAnchor, setMeasureAnchor] = useState<number | null>(null);
   const [measureBox, setMeasureBox] = useState<MeasureBox>(null);
+  const [showVolumeProfile, setShowVolumeProfile] = useState<boolean>(true);
+  const [viewTick, setViewTick] = useState<number>(0);
+  const [canvasDims, setCanvasDims] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [visibleSliceIdx, setVisibleSliceIdx] = useState<{ from: number; to: number } | null>(null);
+
+  // Historical Candle-by-Candle Bar Replay state
+  const [replayIdx, setReplayIdx] = useState<number | null>(null);
+  const [replayPlaying, setReplayPlaying] = useState<boolean>(false);
+  const [replaySpeed, setReplaySpeed] = useState<1 | 3 | 6>(3);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const mainSeriesRef = useRef<any>(null);
   const lastCandleRef = useRef<Candle | null>(null);
   const crosshairPriceRef = useRef<number | null>(null);
+  const crosshairTimeRef = useRef<number | null>(null);
 
   // Hydrate persisted indicator settings (so user's custom EMA lengths/colors survive reloads & mode switches!)
   useEffect(() => {
@@ -315,18 +355,78 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     return () => clearInterval(t);
   }, [interval]);
 
-  const isIntraday = !["1D", "1W", "1M"].includes(interval);
+  const isIntraday = !["1D", "3D", "1W", "1M"].includes(interval);
+  const wsPair = CRYPTO_WS_MAP[symbol.toUpperCase()];
 
-  const { data: candles, error } = useQuery({
+  // Prevent non-crypto symbols from remaining stuck on Crypto-only sub-minute intervals
+  useEffect(() => {
+    if (!wsPair && SUB_MINUTE_IDS.has(interval)) {
+      setIntervalState("1m");
+      setRange("1D");
+    }
+    setReplayIdx(null);
+    setReplayPlaying(false);
+  }, [symbol, wsPair]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const { data: rawCandles, error } = useQuery({
     queryKey: ["history", symbol, range, interval],
     queryFn: () =>
       apiGet<Candle[]>(
         `/api/history/${encodeURIComponent(symbol)}?range=${encodeURIComponent(range)}&interval=${encodeURIComponent(interval)}`
       ),
-    refetchInterval: interval === "1s" || interval === "1m" ? 6_000 : isIntraday ? 12_000 : 30_000,
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey?.[1] === symbol ? prev : undefined),
+    refetchInterval: SUB_MINUTE_IDS.has(interval) || interval === "1m" ? 6_000 : isIntraday ? 12_000 : 30_000,
   });
 
-  const wsPair = CRYPTO_WS_MAP[symbol.toUpperCase()];
+  const candles = useMemo(() => {
+    if (!rawCandles) return undefined;
+    if (replayIdx !== null) {
+      return rawCandles.slice(0, Math.max(10, Math.min(rawCandles.length, replayIdx + 1)));
+    }
+    return rawCandles;
+  }, [rawCandles, replayIdx]);
+
+  // Bar Replay playback timer
+  useEffect(() => {
+    if (replayIdx === null || !replayPlaying || !rawCandles || rawCandles.length === 0) return;
+    const ms = replaySpeed === 6 ? 180 : replaySpeed === 3 ? 380 : 850;
+    const t = setInterval(() => {
+      setReplayIdx((prev) => {
+        if (prev === null) return null;
+        if (prev >= rawCandles.length - 1) {
+          setReplayPlaying(false);
+          return rawCandles.length - 1;
+        }
+        return prev + 1;
+      });
+    }, ms);
+    return () => clearInterval(t);
+  }, [replayIdx, replayPlaying, replaySpeed, rawCandles]);
+
+  // Track chart container dimensions & Ctrl+Z / Esc shortcuts
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const updateSize = () => setCanvasDims({ w: el.clientWidth, h: el.clientHeight });
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDrawTool("cursor");
+        setDraftAnchor(null);
+        setMeasureAnchor(null);
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        setProDrawings((prev) => (prev.length > 0 ? prev.slice(0, -1) : prev));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const { data: liveQuote } = useQuery({
     queryKey: ["chart-live-quote", symbol],
     queryFn: async () => (await apiGet<Quote[]>(`/api/quotes?symbols=${encodeURIComponent(symbol)}`))[0],
@@ -775,7 +875,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
       timeScale: {
         borderColor: borderCol,
         timeVisible: isIntraday,
-        secondsVisible: interval === "1s",
+        secondsVisible: SUB_MINUTE_IDS.has(interval),
         rightOffset: 6,
       },
       rightPriceScale: {
@@ -986,7 +1086,14 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     chart.subscribeCrosshairMove((param) => {
       if (param.point && mainSeries) {
         const p = mainSeries.coordinateToPrice(param.point.y);
-        if (p !== null && isFinite(p)) crosshairPriceRef.current = p;
+        if (p !== null && isFinite(p)) {
+          crosshairPriceRef.current = p;
+          const tVal = (param.time as number | undefined) ?? candles[candles.length - 1]?.time ?? null;
+          if (tVal !== null) {
+            crosshairTimeRef.current = tVal;
+            setHoverPoint({ time: tVal, price: p });
+          }
+        }
       }
       if (!param.time) {
         setLegend(lastCandleRef.current ?? candles[candles.length - 1] ?? null);
@@ -999,9 +1106,14 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     chart.timeScale().subscribeVisibleLogicalRangeChange((r) => {
       if (!r) return;
       setIsScrolledBack(r.to < candles.length - 4);
+      const from = Math.max(0, Math.floor(r.from));
+      const to = Math.min(candles.length, Math.ceil(r.to) + 1);
+      setVisibleSliceIdx({ from, to });
+      setViewTick((v) => v + 1);
     });
 
     chart.timeScale().fitContent();
+    setViewTick((v) => v + 1);
     return () => {
       chart.remove();
       chartRef.current = null;
@@ -1020,6 +1132,7 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         bottom: Math.max(0.06, Math.min(0.42, priceMarginFactor + 0.04)),
       },
     });
+    setViewTick((v) => v + 1);
   }, [autoScale, priceMarginFactor]);
 
   // Mouse-wheel on Right Price Scale stretches/compresses vertical price limits smoothly
@@ -1042,24 +1155,132 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
     return () => el.removeEventListener("wheel", onWheel, { capture: true } as EventListenerOptions);
   }, []);
 
+  const visibleVolumeBuckets = useMemo(() => {
+    if (!showVolumeProfile || !candles || candles.length < 3) return [];
+    const slice = visibleSliceIdx
+      ? candles.slice(visibleSliceIdx.from, Math.max(visibleSliceIdx.from + 3, visibleSliceIdx.to))
+      : candles;
+    return computeVolumeProfile(slice.length >= 3 ? slice : candles, 22);
+  }, [showVolumeProfile, candles, visibleSliceIdx]);
+
+  const snapPrice = (rawPrice: number, timeVal: number | null): number => {
+    if (!magnetSnap || timeVal === null) return rawPrice;
+    const bar = byTime.get(timeVal);
+    if (!bar) return rawPrice;
+    const candidates = [bar.open, bar.high, bar.low, bar.close];
+    let best = rawPrice;
+    let bestDist = Infinity;
+    for (const c of candidates) {
+      const d = Math.abs(c - rawPrice);
+      if (d < bestDist) {
+        bestDist = d;
+        best = c;
+      }
+    }
+    return bestDist / Math.max(1e-6, bar.close) < 0.015 ? best : rawPrice;
+  };
+
   const handleCanvasClick = () => {
-    const price = crosshairPriceRef.current;
-    if (!price || !isFinite(price)) return;
+    const rawPrice = crosshairPriceRef.current;
+    if (!rawPrice || !isFinite(rawPrice)) return;
+    const fallbackTime = candles?.[candles.length - 1]?.time ?? Math.floor(Date.now() / 1000);
+    const clickTime = crosshairTimeRef.current ?? fallbackTime;
+    const price = snapPrice(rawPrice, crosshairTimeRef.current);
+
     if (drawTool === "hline") {
       setDrawnHLines((prev) => [
         ...prev,
         { id: `hl-${Date.now()}`, price: Number(price.toFixed(2)), label: `Level ${fmt(price)}` },
       ]);
       setDrawTool("cursor");
-    } else if (drawTool === "measure") {
-      if (measureAnchor === null) {
-        setMeasureAnchor(price);
+    } else if (["trendline", "fib", "rr", "measure"].includes(drawTool)) {
+      if (!draftAnchor) {
+        setDraftAnchor({ time: clickTime, price });
+        if (drawTool === "measure") setMeasureAnchor(price);
       } else {
-        setMeasureBox({ p1: measureAnchor, p2: price });
-        setMeasureAnchor(null);
+        const id = `drw-${Date.now()}`;
+        if (drawTool === "trendline") {
+          setProDrawings((prev) => [
+            ...prev,
+            { id, kind: "trendline", t1: draftAnchor.time, p1: draftAnchor.price, t2: clickTime, p2: price },
+          ]);
+        } else if (drawTool === "fib") {
+          setProDrawings((prev) => [
+            ...prev,
+            { id, kind: "fib", t1: draftAnchor.time, p1: draftAnchor.price, t2: clickTime, p2: price },
+          ]);
+        } else if (drawTool === "rr") {
+          const diff = price - draftAnchor.price;
+          setProDrawings((prev) => [
+            ...prev,
+            {
+              id,
+              kind: "rr",
+              t1: draftAnchor.time,
+              entry: draftAnchor.price,
+              t2: clickTime,
+              target: price,
+              stop: draftAnchor.price - diff * 0.5,
+            },
+          ]);
+        } else if (drawTool === "measure") {
+          setMeasureBox({ p1: draftAnchor.price, p2: price });
+          setProDrawings((prev) => [
+            ...prev.filter((x) => x.kind !== "measure"),
+            { id, kind: "measure", t1: draftAnchor.time, p1: draftAnchor.price, t2: clickTime, p2: price },
+          ]);
+          setMeasureAnchor(null);
+        }
+        setDraftAnchor(null);
         setDrawTool("cursor");
       }
     }
+  };
+
+  const downloadChartSnapshot = () => {
+    const chart = chartRef.current;
+    if (!chart) return;
+    try {
+      const shot = chart.takeScreenshot();
+      const out = document.createElement("canvas");
+      out.width = shot.width;
+      out.height = shot.height + 36;
+      const ctx = out.getContext("2d");
+      if (!ctx) return;
+      const bg = getComputedStyle(document.documentElement).getPropertyValue("--panel").trim() || "#0E121B";
+      const fg = getComputedStyle(document.documentElement).getPropertyValue("--text").trim() || "#F1F5F9";
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.fillStyle = fg;
+      ctx.font = "bold 13px Inter, sans-serif";
+      ctx.fillText(
+        `Market Grid · ${formatDisplaySymbol(symbol)} (${interval}) · ${new Date().toLocaleString()}`,
+        14,
+        23
+      );
+      ctx.drawImage(shot, 0, 36);
+      const a = document.createElement("a");
+      a.href = out.toDataURL("image/png");
+      a.download = `${formatDisplaySymbol(symbol)}-${interval}-marketgrid.png`;
+      a.click();
+    } catch {
+      // ignore
+    }
+  };
+
+  const exportCsvData = () => {
+    if (!candles || candles.length === 0) return;
+    const header = "timestamp,iso_time,open,high,low,close,volume";
+    const lines = candles.map((c) =>
+      [c.time, new Date(c.time * 1000).toISOString(), c.open, c.high, c.low, c.close, c.volume].join(",")
+    );
+    const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${formatDisplaySymbol(symbol)}-${interval}-ohlcv.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const zoomChart = (factor: number) => {
@@ -1242,33 +1463,41 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           </button>
 
           {intervalsMenuOpen && (
-            <div className="absolute left-0 top-9 w-64 rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] shadow-2xl z-50 p-2.5 space-y-2">
-              {ALL_INTERVAL_GROUPS.map((grp) => (
-                <div key={grp.label}>
-                  <div className="px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
-                    {grp.label}
+            <div className="absolute left-0 top-9 w-68 rounded-2xl bg-[var(--panel)] border border-[var(--border-bright)] shadow-2xl z-50 p-2.5 space-y-2">
+              {ALL_INTERVAL_GROUPS.map((grp) => {
+                const disabledGroup = Boolean(grp.cryptoOnly && !wsPair);
+                return (
+                  <div key={grp.label}>
+                    <div className="px-2 py-0.5 flex items-center justify-between text-[9.5px] font-semibold uppercase tracking-wider text-[var(--text-dim)]">
+                      <span>{grp.label}</span>
+                      {disabledGroup && <span className="text-[9px] font-mono opacity-75">BTC/ETH/SOL only</span>}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 mt-0.5">
+                      {grp.items.map((it) => (
+                        <button
+                          key={it.id}
+                          type="button"
+                          disabled={disabledGroup}
+                          onClick={() => {
+                            if (disabledGroup) return;
+                            setIntervalState(it.id);
+                            setIntervalsMenuOpen(false);
+                          }}
+                          className={`px-2 py-1 rounded-lg text-left text-[11.5px] font-mono whitespace-nowrap ${
+                            disabledGroup
+                              ? "opacity-35 cursor-not-allowed text-[var(--text-dim)]"
+                              : interval === it.id
+                              ? "bg-[var(--amber)] text-white font-bold cursor-pointer"
+                              : "hover:bg-[var(--panel-2)] text-[var(--text)] cursor-pointer"
+                          }`}
+                        >
+                          {it.name}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-1 mt-0.5">
-                    {grp.items.map((it) => (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() => {
-                          setIntervalState(it.id);
-                          setIntervalsMenuOpen(false);
-                        }}
-                        className={`px-2 py-1 rounded-lg text-left text-[11.5px] font-mono whitespace-nowrap cursor-pointer ${
-                          interval === it.id
-                            ? "bg-[var(--amber)] text-white font-bold"
-                            : "hover:bg-[var(--panel-2)] text-[var(--text)]"
-                        }`}
-                      >
-                        {it.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1403,8 +1632,60 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
           )}
         </div>
 
-        {/* Quick Indicator Chips + Live Stream & Bar Countdown Badge */}
+        {/* Quick Indicator Chips + Volume Profile + Bar Replay + Snapshot/CSV + Live Stream Badge */}
         <div className="flex items-center gap-1 flex-wrap ml-auto">
+          <button
+            type="button"
+            onClick={() => setShowVolumeProfile((v) => !v)}
+            title="Toggle Visible-Range Volume Profile (VRVP) & Point of Control (POC) right-side histogram"
+            className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold border transition-all cursor-pointer ${
+              showVolumeProfile
+                ? "bg-[var(--amber-soft)] border-[var(--amber)]/50 text-[var(--amber)]"
+                : "bg-transparent border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            VP
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (replayIdx !== null) {
+                setReplayIdx(null);
+                setReplayPlaying(false);
+              } else if (rawCandles && rawCandles.length > 15) {
+                setReplayIdx(Math.max(12, rawCandles.length - 40));
+                setReplayPlaying(false);
+              }
+            }}
+            title="Historical Candle-by-Candle Bar Replay (practice setups without lookahead)"
+            className={`px-2 py-0.5 rounded-full text-[10.5px] font-mono font-semibold border transition-all cursor-pointer ${
+              replayIdx !== null
+                ? "bg-[var(--amber)] border-[var(--amber)] text-white"
+                : "bg-transparent border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"
+            }`}
+          >
+            ⏪ Replay
+          </button>
+
+          <button
+            type="button"
+            onClick={downloadChartSnapshot}
+            title="Download high-DPI PNG chart snapshot"
+            className="px-2 py-0.5 rounded-full text-[10.5px] font-mono border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--amber)] hover:border-[var(--amber)]/45 cursor-pointer"
+          >
+            📷
+          </button>
+
+          <button
+            type="button"
+            onClick={exportCsvData}
+            title="Export visible OHLCV candle dataset to CSV"
+            className="px-2 py-0.5 rounded-full text-[10.5px] font-mono border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--amber)] hover:border-[var(--amber)]/45 cursor-pointer"
+          >
+            CSV
+          </button>
+
           {QUICK_CHIPS.map((ind) => {
             const isOn = active.has(ind);
             const cfg = configs[ind];
@@ -1486,52 +1767,69 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
 
       {/* Main Chart Canvas Stage */}
       <div className="relative flex-1 min-h-0 bg-[var(--chart-bg)]" onClick={handleCanvasClick}>
-        {/* Left Floating Drawing Mini-Rail */}
+        {/* Left Floating Pro Drawing & Markup Rail */}
         <div
           className="absolute left-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-1 p-1 rounded-xl bg-[var(--glass-bg)] backdrop-blur-md border border-[var(--border)] shadow-lg"
           onClick={(e) => e.stopPropagation()}
         >
+          {(
+            [
+              ["cursor", "✥", "Crosshair Cursor (Esc)"],
+              ["hline", "─", "Horizontal Price / Alert Line"],
+              ["trendline", "╱", "Trendline (click 2 points)"],
+              ["fib", "Fib", "Fibonacci Retracement (0% – 100%)"],
+              ["rr", "R:R", "Long / Short Risk-Reward Position Box"],
+              ["measure", "📏", "Shaded Price Range % Ruler"],
+            ] as const
+          ).map(([toolId, icon, tip]) => (
+            <button
+              key={toolId}
+              type="button"
+              onClick={() => {
+                setDraftAnchor(null);
+                setMeasureAnchor(null);
+                setDrawTool(drawTool === toolId ? "cursor" : toolId);
+              }}
+              title={tip}
+              className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10.5px] font-mono font-semibold cursor-pointer ${
+                drawTool === toolId
+                  ? "bg-[var(--amber)] text-white"
+                  : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
+              }`}
+            >
+              {icon}
+            </button>
+          ))}
+          <div className="h-px bg-[var(--border)] mx-1 my-0.5" />
           <button
             type="button"
-            onClick={() => {
-              setDrawTool("cursor");
-              setMeasureAnchor(null);
-            }}
-            title="Crosshair Cursor"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center text-[12px] cursor-pointer ${
-              drawTool === "cursor" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
-            }`}
-          >
-            ✥
-          </button>
-          <button
-            type="button"
-            onClick={() => setDrawTool(drawTool === "hline" ? "cursor" : "hline")}
-            title="Draw Horizontal Price / Alert Line (click chart to place)"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center text-[12px] font-mono cursor-pointer ${
-              drawTool === "hline" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
-            }`}
-          >
-            ─
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMeasureAnchor(null);
-              setDrawTool(drawTool === "measure" ? "cursor" : "measure");
-            }}
-            title="Price Range % Ruler (click 2 levels on chart)"
+            onClick={() => setMagnetSnap((v) => !v)}
+            title={`OHLC Magnet Snap (${magnetSnap ? "ON" : "OFF"})`}
             className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] cursor-pointer ${
-              drawTool === "measure" ? "bg-[var(--amber)] text-white" : "text-[var(--text-secondary)] hover:bg-[var(--panel-2)]"
+              magnetSnap
+                ? "bg-[var(--amber-soft)] text-[var(--amber)] border border-[var(--amber)]/40"
+                : "text-[var(--text-dim)] hover:bg-[var(--panel-2)]"
             }`}
           >
-            📏
+            🧲
           </button>
-          {(drawnHLines.length > 0 || measureBox) && (
+          {proDrawings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setProDrawings((p) => p.slice(0, -1))}
+              title="Undo last drawing (Ctrl+Z)"
+              className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] text-[var(--text-secondary)] hover:bg-[var(--panel-2)] cursor-pointer"
+            >
+              ↩
+            </button>
+          )}
+          {(drawnHLines.length > 0 || proDrawings.length > 0 || measureBox) && (
             <button
               type="button"
               onClick={() => {
                 setDrawnHLines([]);
+                setProDrawings([]);
+                setDraftAnchor(null);
                 setMeasureBox(null);
                 setMeasureAnchor(null);
               }}
@@ -1579,10 +1877,10 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
                           !item.cfg.visible ? "opacity-45" : ""
                         }`}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full" style={{ background: item.cfg.color }} />
+                        <span className="w-2 h-2 rounded-full shrink-0" style={{ background: item.cfg.color }} />
                         <span className="text-[var(--text-secondary)]">{item.label}</span>
                         {valAtBar !== undefined && (
-                          <span className="font-semibold" style={{ color: item.cfg.color }}>
+                          <span className="font-bold text-[var(--text)]">
                             {fmt(valAtBar, decimals)}
                           </span>
                         )}
@@ -1626,16 +1924,16 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
               </div>
             )}
 
-            {/* Drawn Horizontal Lines & Ruler Readout */}
-            {(drawnHLines.length > 0 || measureBox || drawTool !== "cursor") && (
+            {/* Drawn Lines & Markup Tool Instructions */}
+            {(drawnHLines.length > 0 || proDrawings.length > 0 || measureBox || drawTool !== "cursor") && (
               <div className="flex flex-wrap gap-2 items-center pt-0.5 text-[10.5px]">
                 {drawTool !== "cursor" && (
                   <span className="text-[var(--amber)] font-sans font-semibold">
                     {drawTool === "hline"
                       ? "Click chart to place horizontal level line…"
-                      : measureAnchor === null
-                      ? "Ruler: click start price on chart…"
-                      : `Ruler start ${fmt(measureAnchor)} — click end price…`}
+                      : !draftAnchor
+                      ? `${drawTool.toUpperCase()}: click start point on chart…`
+                      : `${drawTool.toUpperCase()} start ${fmt(draftAnchor.price)} — click end point…`}
                   </span>
                 )}
                 {measureBox && (
@@ -1672,6 +1970,38 @@ export default function ChartWidget({ widget }: { widget: WidgetInstance }) {
         )}
 
         <div ref={containerRef} className="w-full h-full" />
+
+        {/* Right-Side Volume Profile + POC + Pro SVG Drawings + Bar Replay Deck */}
+        <ChartProOverlay
+          chart={chartRef.current}
+          mainSeries={mainSeriesRef.current}
+          containerWidth={canvasDims.w}
+          containerHeight={canvasDims.h}
+          showVolumeProfile={showVolumeProfile}
+          volumeBuckets={visibleVolumeBuckets}
+          drawings={proDrawings}
+          draftAnchor={draftAnchor}
+          hoverPoint={hoverPoint}
+          activeTool={drawTool}
+          viewTick={viewTick}
+          replayActive={replayIdx !== null}
+          replayPlaying={replayPlaying}
+          replaySpeed={replaySpeed}
+          replayIdx={replayIdx ?? 0}
+          totalCandles={rawCandles?.length ?? 0}
+          onReplayTogglePlay={() => setReplayPlaying((v) => !v)}
+          onReplayStep={(delta) =>
+            setReplayIdx((prev) => {
+              if (prev === null || !rawCandles) return prev;
+              return Math.max(10, Math.min(rawCandles.length - 1, prev + delta));
+            })
+          }
+          onReplaySpeedChange={(spd) => setReplaySpeed(spd)}
+          onReplayExit={() => {
+            setReplayIdx(null);
+            setReplayPlaying(false);
+          }}
+        />
 
         {/* Scroll-to-Realtime Floating Button (appears when panned left into history) */}
         {isScrolledBack && (
